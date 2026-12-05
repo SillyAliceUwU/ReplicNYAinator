@@ -8,8 +8,10 @@ never wrote in. Concretely:
    group, an anonymous admin) is dropped wherever it appears.
 3. A conversation where Alice has fewer than ``min_own`` messages of her own is not
    imported at all. Forwards and service events don't count as writing.
-4. Bot chats are skipped unless ``include_bots`` is set, so the clone's own bot
-   replies can never come back in as her memories.
+4. Bot chats she wrote in are kept (``skip_bots`` drops them). A bot's messages are
+   never hers: the bot is its own speaker, and a bot marked as one of her clones
+   speaks as ``clone``, so her replies to the clone become training data while the
+   clone's own words never become her memories.
 5. Forwarded messages keep only the fact that something was forwarded: their text
    (often a channel post) is dropped unless ``keep_forward_text`` is set.
 6. In groups, other people's messages are kept only as context around Alice:
@@ -27,7 +29,7 @@ from .model import BOT, CHANNEL, DIRECT, GROUP, OTHER, SAVED, SELF, Conversation
 @dataclass
 class Rules:
     min_own: int = 1
-    include_bots: bool = False
+    skip_bots: bool = False
     keep_forward_text: bool = False
     group_context: int = 20
 
@@ -44,7 +46,7 @@ def skip_reason(conv: Conversation, rules: Rules, excluded: set[str]) -> str | N
         return "excluded_by_you"
     if conv.kind == OTHER:
         return "other_type"
-    if conv.kind == BOT and not rules.include_bots:
+    if conv.kind == BOT and rules.skip_bots:
         return "bot"
     own = sum(1 for m in conv.messages if is_own(m))
     if own < rules.min_own:

@@ -65,8 +65,10 @@ command prints counts and ids only, never message text or names.
 - Channels are never imported, not even one you post in, and there is no flag to change that.
   A channel's post shown inside a group is dropped too.
 - A chat you never wrote in is skipped whole. Forwards don't count as writing.
-- Bot chats are skipped (`--include-bots` to keep them), so the clone's own bot replies can't
-  come back as your memories.
+- Bot chats you wrote in are kept (`--skip-bots` drops them). A bot's messages are never
+  yours: the bot is its own speaker. Mark your clone bots with
+  `replic chats bots clone "Bot name"`: their messages then speak as `clone`, so your replies
+  to the clone become training data and the clone's words never become your memories.
 - Forwarded messages keep only the fact of the forward; their text is dropped
   (`--keep-forward-text` keeps it).
 - In groups, other people's messages are kept only as context: the 20 before each of yours
@@ -85,10 +87,20 @@ already handed to Hindsight or a dataset stay valid. Circles are a second layer:
 **Re-imports** only add new messages (keyed by chat id + message id); an edited message gets
 its new text. A newer full export can simply be imported on top.
 
+### The UI
+
+`uv run replic chats ui` opens a page in your browser (it runs only on your own PC, at
+`127.0.0.1`, and nothing is sent anywhere). Tabs: **Import** (pick the export folder, count
+first, then import, with every setting), **Chats** (what was kept, with an Exclude button),
+**Bots** (mark which bots are your clones), **People** (names next to their ids, circles,
+merging two ids of the same person) and **Excluded**. Names and chat titles show there because
+it is your screen; the command line still prints counts only. `replic chats ui --demo` opens it
+on a fake export to try things safely.
+
 ### Run it on your Telegram export (on your PC)
 
 1. Telegram Desktop: Settings, Advanced, Export Telegram data. Tick *Account information*,
-   *Personal chats*, *Private groups* and *Public groups*; untick both channel boxes and all
+   *Personal chats*, *Bot chats*, *Private groups* and *Public groups*; untick both channel boxes and all
    media; format *Machine-readable JSON*. Leave "Only my messages" off so replies to you keep
    their context.
 2. In this repo: `uv venv` then `uv pip install -e .`

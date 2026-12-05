@@ -5,7 +5,10 @@
     replic chats list                     chats with counts (titles only with --show-titles)
     replic chats exclude CONV_ID          drop a chat for good (and what was imported from it)
     replic chats contacts list|merge|circle
+    replic chats bots [--show-titles]     bot chats with counts
+    replic chats bots clone NAME|CONV_ID  mark a bot as one of your clones
     replic chats dump --out FILE.jsonl    messages with contact ids, for later phases
+    replic chats ui                       local web UI for all of the above
     replic chats demo                     the whole thing on a synthetic export
 
 Channels are never imported, nor any chat Alice never wrote in (see rules.py).
@@ -47,7 +50,7 @@ class ChatsPlugin:
                          help="skip chats where you wrote fewer messages than this (default %(default)s)")
         imp.add_argument("--group-context", type=int, default=d.group_context,
                          help="in groups keep this many messages before each of yours; 0 keeps all (default %(default)s)")
-        imp.add_argument("--include-bots", action="store_true", help="also import bot chats")
+        imp.add_argument("--skip-bots", action="store_true", help="leave out bot chats")
         imp.add_argument("--keep-forward-text", action="store_true", help="keep the text of forwarded messages")
         imp.set_defaults(func=_import)
 
@@ -80,9 +83,25 @@ class ChatsPlugin:
         cc.set_defaults(func=_contacts_circle)
         ct.set_defaults(func=lambda a: ct.print_help() or 1)
 
+        bots = with_db(sub.add_parser("bots", help="bot chats; mark which bots are your clones"))
+        bots.add_argument("--show-titles", action="store_true", help="print bot names (your screen only)")
+        bots.set_defaults(func=_bots_list)
+        bsub = bots.add_subparsers(dest="bots_action", metavar="ACTION")
+        for name, helptext, role in (("clone", "mark a bot as one of your clones", "clone"),
+                                     ("unclone", "make a bot an ordinary bot again", None)):
+            b = with_db(bsub.add_parser(name, help=helptext))
+            b.add_argument("bot", help="the bot chat's name as Telegram shows it, or its conv id (telegram:123)")
+            b.set_defaults(func=_bots_mark, role=role)
+
         dump = with_db(sub.add_parser("dump", help="write messages with contact ids as JSON lines"))
         dump.add_argument("--out", type=Path, required=True)
         dump.set_defaults(func=_dump)
+
+        ui = with_db(sub.add_parser("ui", help="open the local web UI"))
+        ui.add_argument("--port", type=int, default=8765)
+        ui.add_argument("--no-browser", action="store_true", help="don't open a browser tab")
+        ui.add_argument("--demo", action="store_true", help="use a throwaway store with a synthetic export")
+        ui.set_defaults(func=_ui)
 
         demo = sub.add_parser("demo", help="import a synthetic export into a throwaway store")
         demo.set_defaults(func=_demo)
@@ -105,7 +124,7 @@ def _import(args) -> int:
     from .rules import Rules
     from .telegram import ExportError
 
-    rules = Rules(args.min_own, args.include_bots, args.keep_forward_text, args.group_context)
+    rules = Rules(args.min_own, args.skip_bots, args.keep_forward_text, args.group_context)
     store = _store(args)
     try:
         _print(import_telegram(store, args.path, rules, args.self_id, args.dry_run))
@@ -163,7 +182,7 @@ def _contacts_list(args) -> int:
         "   JOIN contact_resolved r2 ON r2.contact_id=i2.contact_id WHERE r2.final_id=r.final_id),"
         " (SELECT GROUP_CONCAT(circle) FROM circles WHERE contact_id=r.final_id)"
         " FROM identities i JOIN contact_resolved r ON r.contact_id=i.contact_id"
-        " WHERE r.final_id!='alice' GROUP BY r.final_id ORDER BY 3 DESC"
+        " WHERE r.final_id NOT IN ('alice', 'clone') AND i.platform_uid NOT IN (SELECT platform_uid FROM clone_accounts) GROUP BY r.final_id ORDER BY 3 DESC"
     ).fetchall()
     for cid, uids, n, circles in rows:
         line = f"{cid}\t{n} messages\tcircles: {circles or '-'}"
@@ -202,6 +221,33 @@ def _contacts_circle(args) -> int:
     return 0
 
 
+def _bots_list(args) -> int:
+    store = _store(args)
+    rows = store.db.execute(
+        "SELECT c.conv_id, c.title, CASE WHEN c.peer_uid IN (SELECT platform_uid FROM clone_accounts)"
+        " THEN 'clone' END, COUNT(m.msg_id),"
+        " SUM(m.speaker_uid='self' AND m.forwarded=0) FROM conversations c"
+        " LEFT JOIN messages m ON m.conv_id=c.conv_id WHERE c.kind='bot' GROUP BY c.conv_id ORDER BY 4 DESC"
+    ).fetchall()
+    for conv_id, title, cid, n, own in rows:
+        line = f"{conv_id}\t{'clone' if cid == 'clone' else 'bot'}\t{n} messages\t{own or 0} yours"
+        print(line + (f"\t{title}" if args.show_titles and title else ""))
+    print(f"{len(rows)} bot chats")
+    store.close()
+    return 0
+
+
+def _bots_mark(args) -> int:
+    store = _store(args)
+    n = store.mark_bot(args.bot, args.role)
+    store.close()
+    if n == 0:
+        print("error: no imported bot chat has that name or id (import first; `replic chats bots` lists them)")
+        return 2
+    print(f"{n} bot chat(s) now {'your clone' if args.role else 'an ordinary bot'}")
+    return 0
+
+
 def _dump(args) -> int:
     store = _store(args)
     cur = store.db.execute("SELECT * FROM messages_v ORDER BY ts_unix, conv_id, msg_id")
@@ -214,6 +260,20 @@ def _dump(args) -> int:
             n += 1
     print(f"wrote {n} messages to {args.out}")
     store.close()
+    return 0
+
+
+def _ui(args) -> int:
+    from .ui import serve
+
+    if args.demo:
+        from .synthetic import write_export
+
+        tmp = Path(tempfile.mkdtemp(prefix="replic-demo-"))
+        write_export(tmp / "export")
+        args.db = tmp / "chats.sqlite"
+        print(f"demo store; synthetic export to import: {tmp / 'export'}")
+    serve(args.db, args.port, not args.no_browser)
     return 0
 
 

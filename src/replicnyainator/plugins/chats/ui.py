@@ -1,0 +1,182 @@
+"""A small local web UI for the chat store: ``replic chats ui``.
+
+Runs on 127.0.0.1 only, with a random per-run token on every API call and a Host
+check, so no website and no other machine can talk to it. Names and chat titles
+show here because this page is on Alice's own screen; nothing is sent anywhere.
+"""
+
+from __future__ import annotations
+
+import json
+import secrets
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .ingest import import_telegram
+from .rules import Rules
+from .store import ChatStore
+from .telegram import ExportError
+
+PAGE = Path(__file__).with_name("ui.html")
+
+
+def _rows(store: ChatStore, sql: str, *args) -> list[dict]:
+    cur = store.db.execute(sql, args)
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def api_get(store: ChatStore, path: str):
+    if path == "/api/stats":
+        return store.stats()
+    if path == "/api/chats":
+        return _rows(store,
+            "SELECT c.conv_id, c.kind, c.title, COUNT(m.msg_id) AS messages,"
+            " COALESCE(SUM(m.speaker_uid='self' AND m.forwarded=0), 0) AS yours,"
+            " MIN(m.ts_unix) AS first_unix, MAX(m.ts_unix) AS last_unix,"
+            " CASE WHEN c.peer_uid IN (SELECT platform_uid FROM clone_accounts) THEN 'clone'"
+            " ELSE (SELECT r.final_id FROM identities i JOIN contact_resolved r ON r.contact_id=i.contact_id"
+            "       WHERE i.platform_uid=c.peer_uid) END AS peer_contact"
+            " FROM conversations c LEFT JOIN messages m USING(conv_id) GROUP BY c.conv_id ORDER BY yours DESC")
+    if path == "/api/excluded":
+        return _rows(store, "SELECT conv_id, added_unix FROM excluded ORDER BY added_unix DESC")
+    if path == "/api/contacts":
+        rows = _rows(store,
+            "SELECT r.final_id AS contact_id, GROUP_CONCAT(DISTINCT i.platform_uid) AS accounts,"
+            " (SELECT COUNT(*) FROM messages m JOIN identities i2 ON i2.platform_uid=m.speaker_uid"
+            "   JOIN contact_resolved r2 ON r2.contact_id=i2.contact_id WHERE r2.final_id=r.final_id) AS messages,"
+            " (SELECT COUNT(*) FROM messages m JOIN identities i3 ON i3.platform_uid=m.talking_to_uid"
+            "   JOIN contact_resolved r3 ON r3.contact_id=i3.contact_id"
+            "   WHERE r3.final_id=r.final_id AND m.speaker_uid='self') AS yours_to_them,"
+            " (SELECT GROUP_CONCAT(circle) FROM circles WHERE contact_id=r.final_id) AS circles"
+            " FROM identities i JOIN contact_resolved r ON r.contact_id=i.contact_id"
+            " WHERE r.final_id NOT IN ('alice', 'clone') AND i.platform_uid NOT IN (SELECT platform_uid FROM clone_accounts) GROUP BY r.final_id ORDER BY messages DESC")
+        for row in rows:
+            uids = (row["accounts"] or "").split(",")
+            row["names"] = [n for (n,) in store.db.execute(
+                "SELECT DISTINCT name FROM identity_names WHERE platform_uid IN (%s)" % ",".join("?" * len(uids)), uids)]
+            row["circles"] = (row["circles"] or "").split(",") if row["circles"] else []
+        return rows
+    raise KeyError(path)
+
+
+def api_post(store: ChatStore, path: str, body: dict):
+    if path == "/api/import":
+        rules = Rules(
+            min_own=int(body.get("min_own", 1)),
+            skip_bots=bool(body.get("skip_bots", False)),
+            keep_forward_text=bool(body.get("keep_forward_text", False)),
+            group_context=int(body.get("group_context", 20)),
+        )
+        return import_telegram(store, Path(body["path"].strip().strip('"')), rules,
+                               body.get("self_id") or None, bool(body.get("dry_run")))
+    if path == "/api/exclude":
+        return {"removed": store.exclude(body["conv_id"])}
+    if path == "/api/unexclude":
+        store.unexclude(body["conv_id"])
+        return {"ok": True}
+    if path == "/api/bot":
+        return {"changed": store.mark_bot(body["bot"], body.get("role"))}
+    if path == "/api/circle":
+        (store.remove_circle if body.get("remove") else store.add_circle)(body["contact_id"], body["circle"].strip())
+        return {"ok": True}
+    if path == "/api/merge":
+        return {"kept": store.merge(body["keep"], body["other"])}
+    if path == "/api/pick-folder":
+        return {"path": _pick_folder()}
+    raise KeyError(path)
+
+
+def _pick_folder() -> str | None:
+    """Open the system folder dialog on this PC, if tkinter is available."""
+    try:
+        import tkinter
+        from tkinter import filedialog
+    except ImportError:
+        return None
+    root = tkinter.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    try:
+        return filedialog.askdirectory(title="Pick the Telegram export folder") or None
+    finally:
+        root.destroy()
+
+
+def make_handler(db: Path, token: str, port: int):
+    allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    lock = threading.Lock()
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):  # keep the terminal quiet (no paths, no titles)
+            pass
+
+        def _send(self, code: int, payload, ctype="application/json"):
+            data = payload if isinstance(payload, bytes) else json.dumps(payload, ensure_ascii=False).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", f"{ctype}; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _guard(self, need_token: bool) -> bool:
+            if self.headers.get("Host") not in allowed_hosts:
+                self._send(403, {"error": "bad host"})
+                return False
+            if need_token and not secrets.compare_digest(self.headers.get("X-Token", ""), token):
+                self._send(403, {"error": "bad token"})
+                return False
+            return True
+
+        def _run(self, fn):
+            try:
+                with lock:
+                    store = ChatStore(db)
+                    try:
+                        self._send(200, fn(store))
+                    finally:
+                        store.close()
+            except (ExportError, KeyError, ValueError) as e:
+                self._send(400, {"error": str(e)})
+            except Exception as e:  # noqa: BLE001
+                self._send(500, {"error": f"{type(e).__name__}: {e}"})
+
+        def do_GET(self):
+            path = self.path.split("?")[0]
+            if path == "/":
+                if self._guard(False):
+                    self._send(200, PAGE.read_text(encoding="utf-8").replace("__TOKEN__", token).encode(), "text/html")
+                return
+            if self._guard(True):
+                self._run(lambda s: api_get(s, path))
+
+        def do_POST(self):
+            if not self._guard(True):
+                return
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(n) or b"{}")
+            except json.JSONDecodeError:
+                self._send(400, {"error": "bad json"})
+                return
+            self._run(lambda s: api_post(s, self.path, body))
+
+    return Handler
+
+
+def serve(db: Path, port: int = 8765, open_browser: bool = True) -> None:
+    token = secrets.token_urlsafe(24)
+    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(Path(db), token, port))
+    url = f"http://127.0.0.1:{port}/"
+    print(f"chat store UI at {url}  (Ctrl+C to stop)")
+    if open_browser:
+        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()

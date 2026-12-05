@@ -43,7 +43,7 @@ def test_channels_are_never_imported(store, tmp_path):
     assert q(store, "SELECT COUNT(*) FROM messages WHERE speaker_uid LIKE 'telegram:channel%'")[0][0] == 0
     # No rule setting brings channels back.
     store2 = ChatStore(tmp_path / "b.sqlite")
-    loose = Rules(min_own=0, include_bots=True, keep_forward_text=True, group_context=0)
+    loose = Rules(min_own=0, skip_bots=False, keep_forward_text=True, group_context=0)
     res2 = import_telegram(store2, tmp_path / "export", loose)
     assert res2["skipped_chats"]["channel"] == 2
     store2.close()
@@ -63,11 +63,35 @@ def test_left_groups_saved_and_bots(store, tmp_path):
     convs = {r[0]: r[1] for r in q(store, "SELECT conv_id, kind FROM conversations")}
     assert convs["telegram:5003"] == "group"           # left supergroup she wrote in
     assert convs[f"telegram:{SELF_ID}"] == "saved"
-    assert "telegram:7777" not in convs and res["skipped_chats"]["bot"] == 1
+    assert convs["telegram:7777"] == "bot" and "bot" not in res["skipped_chats"]
     store2 = ChatStore(tmp_path / "b.sqlite")
-    import_telegram(store2, tmp_path / "export", Rules(include_bots=True))
-    assert q(store2, "SELECT kind FROM conversations WHERE conv_id='telegram:7777'") == [("bot",)]
+    res2 = import_telegram(store2, tmp_path / "export", Rules(skip_bots=True))
+    assert res2["skipped_chats"]["bot"] == 1
     store2.close()
+
+
+def test_clone_bot_replies(store, tmp_path):
+    _import(store, tmp_path)
+    # Before marking, the bot is its own speaker, never alice.
+    speakers = {r[0] for r in q(store, "SELECT speaker FROM messages_v WHERE conv_id='telegram:7777'")}
+    assert "alice" in speakers and len(speakers) == 2 and "clone" not in speakers
+    assert store.mark_bot("fake bot", "clone") == 1  # by name, any case
+    rows = q(store, "SELECT speaker, talking_to FROM messages_v WHERE conv_id='telegram:7777'")
+    assert set(rows) == {("alice", "clone"), ("clone", "alice")}
+    st = store.stats()
+    assert st["messages_by_clone"] == 10 and st["alice_replies_to_clone"] == 10
+    # Survives a re-import, and can be undone.
+    _import(store, tmp_path)
+    assert store.stats()["messages_by_clone"] == 10
+    bot_id_before = q(store, "SELECT contact_id FROM identities WHERE platform_uid='telegram:user7777'")
+    assert store.mark_bot("telegram:7777", None) == 1
+    assert store.stats()["messages_by_clone"] == 0
+    # Unmarking gives the bot back its own id.
+    assert q(store, "SELECT contact_id FROM identities WHERE platform_uid='telegram:user7777'") == bot_id_before
+    assert "clone" not in {r[0] for r in q(store, "SELECT speaker FROM messages_v")}
+    assert store.mark_bot("no such bot", "clone") == 0
+    with pytest.raises(KeyError):
+        store.merge("clone", "PERSON_0001")
 
 
 def test_reimport_only_adds_new(store, tmp_path):
@@ -177,3 +201,44 @@ def test_dry_run_writes_nothing(store, tmp_path):
     res = _import(store, tmp_path, dry_run=True)
     assert res["counts"]["messages_kept"] > 0
     assert q(store, "SELECT COUNT(*) FROM messages")[0][0] == 0
+
+
+def test_ui_api_needs_token_and_local_host(tmp_path):
+    import threading
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from replicnyainator.plugins.chats.ui import make_handler
+
+    write_export(tmp_path / "export")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), None)
+    port = server.server_address[1]
+    server.RequestHandlerClass = make_handler(tmp_path / "c.sqlite", "tok", port)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{port}"
+
+    def call(path, body=None, token="tok", host=None):
+        req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(),
+                                     headers={"X-Token": token, "Content-Type": "application/json"})
+        if host:
+            req.add_header("Host", host)
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    try:
+        assert call("/api/stats", token="wrong")[0] == 403
+        assert call("/api/stats", host="evil.example")[0] == 403
+        code, res = call("/api/import", {"path": str(tmp_path / "export")})
+        assert code == 200 and res["counts"]["messages_new"] > 0
+        assert call("/api/bot", {"bot": "Fake Bot", "role": "clone"})[1] == {"changed": 1}
+        assert call("/api/circle", {"contact_id": "PERSON_0001", "circle": "family"})[0] == 200
+        people = call("/api/contacts")[1]
+        assert any(p["circles"] == ["family"] for p in people)
+        assert call("/api/import", {"path": str(tmp_path / "nope")})[0] == 400
+        with urllib.request.urlopen(base + "/") as r:
+            assert b"tok" in r.read()
+    finally:
+        server.shutdown()
