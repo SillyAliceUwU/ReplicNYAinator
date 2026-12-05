@@ -7,3 +7,9 @@ exports/
 maps/
 *.mindmap.json
 *.mindmap.html
+# The chat store and raw exports hold real chats: never commit them.
+data/
+inbox/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

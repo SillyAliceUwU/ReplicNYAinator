@@ -11,6 +11,7 @@ Shared handoff with LocalLake: `docs/orbit/` in SillyAliceUwU/LocalLake.
 - `src/replicnyainator/plugin.py`: the plugin interface. Plugins register through the
   `replicnyainator.plugins` entry-point group, so each one can later move to its own repo.
 - `src/replicnyainator/cli.py`: the `replic` command, one subcommand per plugin.
+- `src/replicnyainator/plugins/chats/`: chat export ingest into one normalized store.
 - `src/replicnyainator/plugins/mindmap/`: the first plugin, the mind-area map. It lives here
   until its interface settles, then moves to its own repo.
 
@@ -53,7 +54,52 @@ replic mindmap demo --out maps/demo
 (`--max-leaf`, `--coherence`, `--min-gain`, `--overlap-margin`, `--links-per-area`, ...) can be
 changed on the command line; `replic mindmap build --help` lists them.
 
-### Tests
+## Chat ingest (Telegram first)
+
+`replic chats` turns chat exports into one normalized SQLite store, `data/chats.sqlite`, that
+every later phase reads (dataset forge, Hindsight retain). Nothing leaves your PC, and every
+command prints counts and ids only, never message text or names.
+
+**What is kept** (`plugins/chats/rules.py`):
+
+- Channels are never imported, not even one you post in, and there is no flag to change that.
+  A channel's post shown inside a group is dropped too.
+- A chat you never wrote in is skipped whole. Forwards don't count as writing.
+- Bot chats are skipped (`--include-bots` to keep them), so the clone's own bot replies can't
+  come back as your memories.
+- Forwarded messages keep only the fact of the forward; their text is dropped
+  (`--keep-forward-text` keeps it).
+- In groups, other people's messages are kept only as context: the 20 before each of yours
+  and replies to you (`--group-context N`, 0 keeps the whole group).
+- Groups and supergroups you left are imported by the same rules.
+- `replic chats exclude telegram:ID` drops a chat for good; later imports skip it.
+
+**Who is who:** every person gets a pseudonymous id (`PERSON_0001`; you are `alice`). Ids are
+stored in the same file, never reused, and stay the same on every re-import. The same person on
+two platforms (or two Telegram accounts) is linked with
+`replic chats contacts merge KEEP OTHER`; the other id keeps resolving to the kept one, so ids
+already handed to Hindsight or a dataset stay valid. Circles are a second layer:
+`replic chats contacts circle PERSON_0003 family`. Each message records `speaker` and
+`talking_to` (in direct chats the other person; in groups whoever was replied to).
+
+**Re-imports** only add new messages (keyed by chat id + message id); an edited message gets
+its new text. A newer full export can simply be imported on top.
+
+### Run it on your Telegram export (on your PC)
+
+1. Telegram Desktop: Settings, Advanced, Export Telegram data. Tick *Account information*,
+   *Personal chats*, *Private groups* and *Public groups*; untick both channel boxes and all
+   media; format *Machine-readable JSON*. Leave "Only my messages" off so replies to you keep
+   their context.
+2. In this repo: `uv venv` then `uv pip install -e .`
+3. Count first, writes nothing:
+   `uv run replic chats import telegram "PATH\TO\DataExport_..." --dry-run`
+4. Import: the same command without `--dry-run`. Then `uv run replic chats stats`.
+
+`replic chats demo` runs the whole thing on a synthetic export. `data/`, `inbox/` and
+`*.sqlite` are git-ignored.
+
+## Tests
 
 `pytest` runs everything on synthetic data. Set `REPLIC_TEST_DSN` to a scratch Postgres URL
 to also test the exporter against a Hindsight-shaped database.

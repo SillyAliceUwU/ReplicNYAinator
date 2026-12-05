@@ -121,6 +121,7 @@ _Last updated 2026-12-05 18:25 by Clone making (photo planning)._
 | [DiscordChatExporter](https://bellingcat.gitbook.io/toolkit/more/all-tools/discord-chat-exporter.md) | Discord exporter | Chat ingest | used |
 | [sigtop](https://github.com/tbvdm/sigtop), [signal-export](https://github.com/carderne/signal-export) | Signal exporters | Chat ingest | used |
 | [chatpack export guide](https://docs.rs/crate/chatpack/latest/source/docs/EXPORT_GUIDE.md) | Export steps per platform | Chat ingest | used |
+| [Telegram Data Export Schema](https://core.telegram.org/import-export) | Official schema of Telegram Desktop's JSON export: chat types, message fields, service messages | `replic chats` Telegram importer (PR #3) | used |
 | [GoEmotions](https://arxiv.org/abs/2005.00547) | 27-emotion dataset | Emotion layer | used |
 | Laddering theory (Reynolds and Gutman, 1988, Journal of Advertising Research) | Means-end chains: asking "why is that important?" until reaching values | Why-chain elicitation exercises in the forge (D-41) | candidate |
 
