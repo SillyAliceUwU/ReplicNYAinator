@@ -97,6 +97,8 @@ _Last updated 2026-12-05 18:25 by Clone making (photo planning)._
 | [GeoCLIP](https://github.com/VicenteVivan/geo-clip) (NeurIPS 2023) | Guesses where a photo was taken from its pixels | Place guesses for photos without GPS (R-26k.8) | candidate |
 | Qwen3.5 / 3.6 35B-A3B vision (llama.cpp mmproj) | The main model family takes images through a projector file | Structured photo tags and captions (R-26c, R-26k.6), if Qwen4 keeps it | candidate |
 | Perceptual hashing (pHash, dHash) | Fingerprint that stays the same after resizing or recompression | Merging copies (R-26a) | used |
+| [iNews](https://arxiv.org/abs/2503.03335) (2025) | Dataset of personal emotional reactions (VAD, emotion, relevance) to image+text posts, with annotator profiles | Image reaction idea (R-26l): profile + own labels help, accuracy modest | background |
+| [Personalized visual emotion by prompt tuning](https://arxiv.org/abs/2509.04480) (2025) | Per-user prompts for a vision model from ~260 labelled images each | Image reaction idea (R-26l), prompt-only stage | candidate |
 | GeoNames / offline reverse geocoding | Coordinates to city and country without internet | Place labels (R-26e) | used |
 
 ## Privacy and data
@@ -120,6 +122,7 @@ _Last updated 2026-12-05 18:25 by Clone making (photo planning)._
 | [sigtop](https://github.com/tbvdm/sigtop), [signal-export](https://github.com/carderne/signal-export) | Signal exporters | Chat ingest | used |
 | [chatpack export guide](https://docs.rs/crate/chatpack/latest/source/docs/EXPORT_GUIDE.md) | Export steps per platform | Chat ingest | used |
 | [GoEmotions](https://arxiv.org/abs/2005.00547) | 27-emotion dataset | Emotion layer | used |
+| Laddering theory (Reynolds and Gutman, 1988, Journal of Advertising Research) | Means-end chains: asking "why is that important?" until reaching values | Why-chain elicitation exercises in the forge (D-41) | candidate |
 
 Overview with how each source applies (will / might / could): [Research map sheet](https://claude.ai/artifact/2QX5XWySKuQdgQLnL79rHP).
 
