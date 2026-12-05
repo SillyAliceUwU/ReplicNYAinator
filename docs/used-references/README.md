@@ -7,7 +7,7 @@ is for and where it is used (R-n in `docs/orbit/CLONE.md`, D-n in `docs/orbit/DE
 
 Status: **used** = part of the design · **candidate** = to compare or try · **background** = explains an idea.
 
-_Last updated 2026-12-05 by Clone making._
+_Last updated 2026-12-05 18:25 by Clone making (photo planning)._
 
 ## Memory systems and retrieval
 | Source | What it is | Used for | Status |
@@ -76,10 +76,28 @@ _Last updated 2026-12-05 by Clone making._
 | [Language models need sleep](https://neurips.cc/virtual/2026/poster/154950) (NeurIPS 2026) | Offline sleep phases improve later answers | Nightly routine | background |
 | [Structured persona extraction](https://arxiv.org/abs/2608.20344) | Compact learned persona beats full transcript at predicting choices | Distilled self-models in prompts | used |
 | [TwinVoice](https://aclanthology.org/2026.findings-acl.981/) (ACL 2026 Findings) | Digital-twin benchmark: opinion, memory, reasoning, word choice, tone, style | Eval checklist | used |
-| [EmbeddingGemma 2](https://arxiv.org/pdf/2610.37364) | 744M multilingual embedding model for text, images, audio, video | Embedding comparison (R-24, R-26) | candidate |
-| [jina-embeddings-v5-omni](https://jina.ai/news/jina-embeddings-v5-omni-multimodal-embeddings-for-text-image-audio-and-video) | Multimodal embeddings, also PDFs; non-commercial licence | Embedding comparison | candidate |
+| [EmbeddingGemma 2](https://arxiv.org/pdf/2610.37364) (Google, Oct 2026) | 744M embedding model for text, images, audio, video; Apache 2.0; 768 dims, Matryoshka to 128; int4 under 0.6 GB | Embedding comparison (R-24, R-26f), proposed default | candidate |
+| [jina-embeddings-v5-omni](https://jina.ai/news/jina-embeddings-v5-omni-multimodal-embeddings-for-text-image-audio-and-video) (May 2026) | Multimodal embeddings, also PDFs; small 1024 dims, nano 768; CC BY-NC 4.0 | Embedding comparison (R-26f) | candidate |
 | BAAI/bge-small-en-v1.5 | Hindsight's default embedding model | Baseline | background |
 | markitdown | Converts documents to text | File ingestion (R-26) | used |
+
+## Photos and images
+| Source | What it is | Used for | Status |
+| --- | --- | --- | --- |
+| [Immich](https://immich.app/blog/v3.3.0-release) (v3.3, Oct 2026) | Self-hosted photo server: copy detection, face groups with naming, CLIP search, PP-OCRv6 OCR, GeoNames reverse geocoding | Reference pipeline; possible photo intake (O-7) | candidate |
+| [AuraFace v1](https://mixpeek.com/models/auraface-v1.md) | Face recognition, 512 dims, Apache 2.0; a bit weaker than buffalo_l | Face groups (R-26d), proposed default | candidate |
+| [InsightFace buffalo_l](https://www.insightface.ai/solutions/face-recognition-licensing) | Most-used face pack; weights for non-commercial research only | Face model comparison (R-26d) | candidate |
+| [Recognize Anything / RAM++](https://github.com/xinyu1205/recognize-anything) | Image tagger with thousands of everyday tags, open-set | Fixed-vocabulary tags (R-26k.3) | candidate |
+| Places365 | Scene classifier (365 scene types) | Scene tags (R-26k.3) | candidate |
+| [SAM 3](https://github.com/facebookresearch/sam3) (Meta, ICLR 2026) | Segment anything by a concept prompt | Find named objects in photos (R-26k.4, R-26e) | candidate |
+| Grounding DINO, YOLOE | Open-vocabulary object detectors | Same, faster alternatives | candidate |
+| [PP-OCRv6](https://immich.app/blog/v3.3.0-release) + [Hebrew fine-tune](https://huggingface.co/trysem/translator-ppocr-rec) | OCR; Hebrew needs the fine-tune (Apache 2.0, lightly tested) | Text in photos and screenshots (R-26k.5) | candidate |
+| [Open OCR model roundup](https://huggingface.co/blog/ocr-open-models) (Hugging Face, Oct 2025) | PaddleOCR-VL, dots.ocr, DeepSeek-OCR, Qwen3-VL compared | OCR alternatives to test on EN/RU/HE | background |
+| Surya OCR | Multilingual OCR with layout | OCR alternative | candidate |
+| [GeoCLIP](https://github.com/VicenteVivan/geo-clip) (NeurIPS 2023) | Guesses where a photo was taken from its pixels | Place guesses for photos without GPS (R-26k.8) | candidate |
+| Qwen3.5 / 3.6 35B-A3B vision (llama.cpp mmproj) | The main model family takes images through a projector file | Structured photo tags and captions (R-26c, R-26k.6), if Qwen4 keeps it | candidate |
+| Perceptual hashing (pHash, dHash) | Fingerprint that stays the same after resizing or recompression | Merging copies (R-26a) | used |
+| GeoNames / offline reverse geocoding | Coordinates to city and country without internet | Place labels (R-26e) | used |
 
 ## Privacy and data
 | Source | What it is | Used for | Status |
