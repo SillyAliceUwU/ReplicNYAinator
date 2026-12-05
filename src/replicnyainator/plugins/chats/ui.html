@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReplicNYAinator · chats</title>
+<style>
+  :root { --bg:#16151c; --panel:#1f1d28; --line:#2f2c3b; --text:#ecebf3; --dim:#9a97ab; --accent:#c79bff; --ok:#7fd6a4; --warn:#ffb86b; --bad:#ff7b8a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:24px; padding:14px 24px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header h1 span { color:var(--accent); }
+  nav button { background:none; border:0; color:var(--dim); font:inherit; padding:6px 10px; border-radius:6px; cursor:pointer; }
+  nav button.on { color:var(--text); background:var(--panel); }
+  main { padding:20px 24px; max-width:1200px; }
+  section { display:none; } section.on { display:block; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input[type=text], input[type=number] { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 9px; font:inherit; }
+  input.path { flex:1; min-width:320px; }
+  input[type=number] { width:80px; }
+  button.b { background:var(--line); color:var(--text); border:0; border-radius:6px; padding:7px 12px; font:inherit; cursor:pointer; }
+  button.b.main { background:var(--accent); color:#1a1225; font-weight:600; }
+  button.b.small { padding:3px 8px; font-size:12px; }
+  button.b.danger { background:#4a2530; color:#ffc4cc; }
+  button.b:disabled { opacity:.5; cursor:wait; }
+  label { color:var(--dim); display:inline-flex; gap:6px; align-items:center; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--dim); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.04em; cursor:pointer; user-select:none; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:99px; font-size:12px; background:var(--line); color:var(--dim); margin:1px 3px 1px 0; }
+  .tag.clone { background:#3b2a55; color:var(--accent); }
+  .tag x { cursor:pointer; margin-left:4px; color:var(--bad); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px; }
+  .stat { background:var(--bg); border-radius:8px; padding:10px 12px; }
+  .stat b { display:block; font-size:20px; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--dim); font-size:12px; }
+  .msg { margin-top:10px; color:var(--dim); white-space:pre-wrap; }
+  .msg.err { color:var(--bad); } .msg.ok { color:var(--ok); }
+  .hint { color:var(--dim); font-size:13px; margin:6px 0 0; }
+  .filter { margin-bottom:10px; }
+  .mono { font-family:ui-monospace, Consolas, monospace; font-size:12px; color:var(--dim); }
+  input[type=checkbox] { accent-color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Replic<span>NYA</span>inator · chats</h1>
+  <nav id="nav">
+    <button data-tab="import" class="on">Import</button>
+    <button data-tab="chats">Chats</button>
+    <button data-tab="bots">Bots</button>
+    <button data-tab="people">People</button>
+    <button data-tab="excluded">Excluded</button>
+  </nav>
+</header>
+<main>
+  <section id="import" class="on">
+    <div class="card">
+      <div class="row">
+        <input class="path" id="path" type="text" placeholder="Telegram export folder, e.g. C:\Users\you\Downloads\Telegram Desktop\DataExport_2026-12-05">
+        <button class="b" id="pick">Browse…</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label>Group context <input type="number" id="group_context" value="20" min="0"></label>
+        <label>Min. own messages <input type="number" id="min_own" value="1" min="1"></label>
+        <label><input type="checkbox" id="skip_bots"> Skip bot chats</label>
+        <label><input type="checkbox" id="keep_forward_text"> Keep forwarded text</label>
+        <label>Your user id <input type="text" id="self_id" placeholder="single-chat exports only" style="width:170px"></label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="b" id="dry">Count only (dry run)</button>
+        <button class="b main" id="go">Import</button>
+      </div>
+      <p class="hint">Channels are never imported, and neither is any chat you never wrote in. Running an import again only adds new messages.</p>
+      <div id="importOut" class="msg"></div>
+    </div>
+    <div class="card"><div class="stats" id="stats"></div></div>
+  </section>
+
+  <section id="chats">
+    <div class="card">
+      <input type="text" class="filter" id="chatFilter" placeholder="Filter by name or kind">
+      <table id="chatTable"></table>
+    </div>
+  </section>
+
+  <section id="bots">
+    <div class="card">
+      <p class="hint" style="margin:0 0 12px">Mark a bot as one of your clones: its messages then count as <b>clone</b>, your replies to it become training data, and nothing it says ever becomes your memory. Other bots stay ordinary speakers.</p>
+      <table id="botTable"></table>
+    </div>
+  </section>
+
+  <section id="people">
+    <div class="card">
+      <div class="row filter">
+        <input type="text" id="peopleFilter" placeholder="Filter by name, id or circle">
+        <span class="hint" style="margin:0">Same person twice? Tick both and merge: the first ticked id is kept, the other keeps pointing to it.</span>
+        <button class="b" id="merge" disabled>Merge ticked</button>
+      </div>
+      <table id="peopleTable"></table>
+    </div>
+  </section>
+
+  <section id="excluded">
+    <div class="card">
+      <p class="hint" style="margin:0 0 12px">Chats you excluded by hand. Later imports skip them. Channels never show here because they are never imported at all.</p>
+      <table id="exTable"></table>
+    </div>
+  </section>
+</main>
+<script>
+const TOKEN = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); for (const k of kids) e.append(k); return e; };
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? { headers: { "X-Token": TOKEN } }
+    : { method: "POST", headers: { "X-Token": TOKEN, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+const day = (u) => u ? new Date(u * 1000).toISOString().slice(0, 10) : "";
+const nice = (k) => k.replace(/_/g, " ");
+
+function table(t, cols, rows, sortState) {
+  t.replaceChildren();
+  const head = el("tr");
+  cols.forEach((c, i) => {
+    const th = el("th", { textContent: c.label + (sortState.i === i ? (sortState.dir > 0 ? " ↑" : " ↓") : ""), className: c.num ? "num" : "" });
+    if (c.key) th.onclick = () => { sortState.dir = sortState.i === i ? -sortState.dir : -1; sortState.i = i; sortState.redraw(); };
+    head.append(th);
+  });
+  t.append(head);
+  const c = cols[sortState.i];
+  if (c && c.key) rows = [...rows].sort((a, b) => { const x = a[c.key] ?? "", y = b[c.key] ?? ""; return (x > y ? 1 : x < y ? -1 : 0) * sortState.dir; });
+  for (const r of rows) {
+    const tr = el("tr");
+    for (const col of cols) {
+      const td = el("td", { className: col.num ? "num" : "" });
+      const v = col.render ? col.render(r) : r[col.key];
+      if (v instanceof Node) td.append(v); else td.textContent = v ?? "";
+      tr.append(td);
+    }
+    t.append(tr);
+  }
+}
+
+// ---- tabs ----
+$("nav").onclick = (e) => {
+  const tab = e.target.dataset.tab; if (!tab) return;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === tab));
+  ({ import: loadStats, chats: loadChats, bots: loadBots, people: loadPeople, excluded: loadExcluded })[tab]();
+};
+
+// ---- import ----
+async function loadStats() {
+  const s = await api("/api/stats");
+  const box = $("stats"); box.replaceChildren();
+  const add = (k, v) => box.append(el("div", { className: "stat" }, el("b", { textContent: v }), el("span", { textContent: nice(k) })));
+  for (const [k, v] of Object.entries(s)) {
+    if (typeof v === "object") for (const [k2, v2] of Object.entries(v)) add(`${k2} (${k.replace(/_by_.*|_/g, " ").trim()})`, v2);
+    else add(k, v);
+  }
+}
+async function runImport(dry) {
+  const out = $("importOut"); out.className = "msg"; out.textContent = dry ? "Counting…" : "Importing…";
+  $("go").disabled = $("dry").disabled = true;
+  try {
+    const r = await api("/api/import", {
+      path: $("path").value, dry_run: dry, self_id: $("self_id").value,
+      group_context: $("group_context").value, min_own: $("min_own").value,
+      skip_bots: $("skip_bots").checked, keep_forward_text: $("keep_forward_text").checked,
+    });
+    const lines = [];
+    for (const [sect, obj] of Object.entries(r)) {
+      lines.push(nice(sect) + ":");
+      for (const [k, v] of Object.entries(obj)) lines.push(`   ${nice(k)}: ${v}`);
+    }
+    out.className = "msg ok"; out.textContent = (dry ? "Dry run, nothing written.\n" : "Done.\n") + lines.join("\n");
+    localStorage.setItem("replic.path", $("path").value);
+    loadStats();
+  } catch (e) { out.className = "msg err"; out.textContent = e.message; }
+  finally { $("go").disabled = $("dry").disabled = false; }
+}
+$("dry").onclick = () => runImport(true);
+$("go").onclick = () => runImport(false);
+$("pick").onclick = async () => {
+  try { const r = await api("/api/pick-folder", {}); if (r.path) $("path").value = r.path; else $("importOut").textContent = "No folder dialog here; paste the path instead."; }
+  catch (e) { $("importOut").textContent = e.message; }
+};
+$("path").value = localStorage.getItem("replic.path") || "";
+
+// ---- chats ----
+let chats = []; const chatSort = { i: 4, dir: -1, redraw: drawChats };
+async function loadChats() { chats = await api("/api/chats"); drawChats(); }
+function drawChats() {
+  const f = $("chatFilter").value.toLowerCase();
+  const rows = chats.filter(c => !f || (c.title || "").toLowerCase().includes(f) || c.kind.includes(f) || c.conv_id.includes(f));
+  table($("chatTable"), [
+    { label: "Chat", key: "title", render: r => el("span", {}, document.createTextNode(r.title || "(no name)"), el("div", { className: "mono", textContent: r.conv_id })) },
+    { label: "Kind", key: "kind" },
+    { label: "Person", key: "peer_contact" },
+    { label: "Messages", key: "messages", num: true },
+    { label: "Yours", key: "yours", num: true },
+    { label: "From", key: "first_unix", render: r => day(r.first_unix) },
+    { label: "To", key: "last_unix", render: r => day(r.last_unix) },
+    { label: "", render: r => { const b = el("button", { className: "b small danger", textContent: "Exclude" });
+        b.onclick = async () => { if (!confirm("Exclude this chat for good? What was imported from it is deleted.")) return;
+          await api("/api/exclude", { conv_id: r.conv_id }); loadChats(); }; return b; } },
+  ], rows, chatSort);
+}
+$("chatFilter").oninput = drawChats;
+
+// ---- bots ----
+const botSort = { i: 2, dir: -1, redraw: () => loadBots() };
+async function loadBots() {
+  const rows = (await api("/api/chats")).filter(c => c.kind === "bot");
+  const clones = new Set(rows.filter(r => r.peer_contact === "clone").map(r => r.conv_id));
+  table($("botTable"), [
+    { label: "Bot", key: "title", render: r => el("span", {}, document.createTextNode(r.title || "(no name)"), el("div", { className: "mono", textContent: r.conv_id })) },
+    { label: "Role", render: r => el("span", { className: "tag" + (clones.has(r.conv_id) ? " clone" : ""), textContent: clones.has(r.conv_id) ? "your clone" : "bot" }) },
+    { label: "Messages", key: "messages", num: true },
+    { label: "Yours", key: "yours", num: true },
+    { label: "", render: r => { const isClone = clones.has(r.conv_id);
+        const b = el("button", { className: "b small", textContent: isClone ? "Make ordinary bot" : "Mark as my clone" });
+        b.onclick = async () => { await api("/api/bot", { bot: r.conv_id, role: isClone ? null : "clone" }); loadBots(); }; return b; } },
+  ], rows, botSort);
+  if (!rows.length) $("botTable").replaceChildren(el("tr", {}, el("td", { textContent: "No bot chats imported yet." })));
+}
+
+// ---- people ----
+let people = []; const ticked = []; const peopleSort = { i: 2, dir: -1, redraw: drawPeople };
+async function loadPeople() { people = await api("/api/contacts"); ticked.length = 0; drawPeople(); }
+function drawPeople() {
+  const f = $("peopleFilter").value.toLowerCase();
+  const rows = people.filter(p => !f || p.contact_id.toLowerCase().includes(f) || p.names.join(" ").toLowerCase().includes(f) || p.circles.join(" ").toLowerCase().includes(f));
+  table($("peopleTable"), [
+    { label: "", render: r => { const c = el("input", { type: "checkbox", checked: ticked.includes(r.contact_id) });
+        c.onchange = () => { const i = ticked.indexOf(r.contact_id); if (c.checked && i < 0) ticked.push(r.contact_id); if (!c.checked && i >= 0) ticked.splice(i, 1); $("merge").disabled = ticked.length !== 2; }; return c; } },
+    { label: "Id", key: "contact_id" },
+    { label: "Their messages", key: "messages", num: true },
+    { label: "Yours to them", key: "yours_to_them", num: true },
+    { label: "Names", render: r => r.names.join(" / ") },
+    { label: "Circles", render: r => {
+        const wrap = el("span");
+        for (const c of r.circles) { const x = el("x", { textContent: "×", title: "remove" });
+          x.onclick = async () => { await api("/api/circle", { contact_id: r.contact_id, circle: c, remove: true }); loadPeople(); };
+          wrap.append(el("span", { className: "tag", textContent: c }, x)); }
+        const inp = el("input", { type: "text", placeholder: "+ circle" });
+        inp.setAttribute("list", "circleList"); inp.style.cssText = "width:110px;padding:3px 6px";
+        inp.onkeydown = async (e) => { if (e.key === "Enter" && inp.value.trim()) { await api("/api/circle", { contact_id: r.contact_id, circle: inp.value }); loadPeople(); } };
+        wrap.append(inp); return wrap; } },
+  ], rows, peopleSort);
+  const all = [...new Set(people.flatMap(p => p.circles).concat(["family", "close friends", "friends", "online friends", "school", "work", "strangers"]))];
+  let dl = $("circleList"); if (!dl) { dl = el("datalist", { id: "circleList" }); document.body.append(dl); }
+  dl.replaceChildren(...all.map(c => el("option", { value: c })));
+  $("merge").disabled = ticked.length !== 2;
+}
+$("peopleFilter").oninput = drawPeople;
+$("merge").onclick = async () => {
+  if (!confirm(`Merge ${ticked[1]} into ${ticked[0]}? Both ids will mean the same person.`)) return;
+  await api("/api/merge", { keep: ticked[0], other: ticked[1] }); loadPeople();
+};
+
+// ---- excluded ----
+async function loadExcluded() {
+  const rows = await api("/api/excluded");
+  table($("exTable"), [
+    { label: "Chat id", key: "conv_id" },
+    { label: "Excluded on", render: r => day(r.added_unix) },
+    { label: "", render: r => { const b = el("button", { className: "b small", textContent: "Allow again" });
+        b.onclick = async () => { await api("/api/unexclude", { conv_id: r.conv_id }); loadExcluded(); }; return b; } },
+  ], rows, { i: 1, dir: -1, redraw: loadExcluded });
+  if (!rows.length) $("exTable").replaceChildren(el("tr", {}, el("td", { textContent: "Nothing excluded." })));
+}
+
+loadStats();
+</script>
+</body>
+</html>

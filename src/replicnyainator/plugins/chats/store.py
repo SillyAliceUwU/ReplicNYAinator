@@ -8,6 +8,9 @@ Tables
   can have several accounts on several platforms; linking them is a merge.
 - ``identity_names``: display names seen per account. Used later by redaction; never
   printed by any command unless you ask for names.
+- ``clone_accounts``: bot accounts Alice marked as her clones (``mark_bot``). In
+  ``messages_v`` they read as ``clone``; the bot keeps its own contact id underneath,
+  so unmarking restores it.
 - ``circles``: the second layer on top of contacts (family, close friends, ...).
 - ``conversations``: one row per imported chat, with its kind.
 - ``messages``: one row per kept message. ``UNIQUE(conv_id, msg_id)`` makes re-imports
@@ -74,10 +77,14 @@ CREATE TABLE IF NOT EXISTS imports (
     platform TEXT, source TEXT, started_unix INTEGER, counts TEXT
 );
 INSERT OR IGNORE INTO contacts(contact_id, created_unix) VALUES ('alice', 0);
+INSERT OR IGNORE INTO contacts(contact_id, created_unix) VALUES ('clone', 0);
+CREATE TABLE IF NOT EXISTS clone_accounts (platform_uid TEXT PRIMARY KEY);
 INSERT OR IGNORE INTO identities(platform_uid, contact_id) VALUES ('self', 'alice');
 
 -- Follow merges (a chain of any length) to the surviving contact id.
-CREATE VIEW IF NOT EXISTS contact_resolved AS
+DROP VIEW IF EXISTS messages_v;
+DROP VIEW IF EXISTS contact_resolved;
+CREATE VIEW contact_resolved AS
 WITH RECURSIVE r(contact_id, final_id) AS (
     SELECT contact_id, contact_id FROM contacts WHERE merged_into IS NULL
     UNION ALL
@@ -85,10 +92,12 @@ WITH RECURSIVE r(contact_id, final_id) AS (
 )
 SELECT contact_id, final_id FROM r;
 
-CREATE VIEW IF NOT EXISTS messages_v AS
+CREATE VIEW messages_v AS
 SELECT m.conv_id, c.platform, c.kind AS conv_kind, m.msg_id, m.ts_unix, m.local_time,
-       COALESCE(rs.final_id, m.speaker_uid) AS speaker,
-       COALESCE(rt.final_id, m.talking_to_uid) AS talking_to,
+       CASE WHEN m.speaker_uid IN (SELECT platform_uid FROM clone_accounts) THEN 'clone'
+            ELSE COALESCE(rs.final_id, m.speaker_uid) END AS speaker,
+       CASE WHEN m.talking_to_uid IN (SELECT platform_uid FROM clone_accounts) THEN 'clone'
+            ELSE COALESCE(rt.final_id, m.talking_to_uid) END AS talking_to,
        m.text, m.reply_to, m.forwarded, m.edited_unix, m.media_kind, m.media_path
 FROM messages m
 JOIN conversations c ON c.conv_id = m.conv_id
@@ -159,6 +168,8 @@ class ChatStore:
         keep, other = self.resolve(keep), self.resolve(other)
         if keep == other:
             return keep
+        if "clone" in (keep, other):
+            raise KeyError("clone (mark clone bots with `replic chats bots clone`)")
         if other == "alice":
             keep, other = other, keep
         self.db.execute("UPDATE contacts SET merged_into=? WHERE contact_id=?", (keep, other))
@@ -175,6 +186,20 @@ class ChatStore:
     def remove_circle(self, contact_id: str, circle: str) -> None:
         self.db.execute("DELETE FROM circles WHERE contact_id=? AND circle=?", (self.resolve(contact_id), circle))
         self.db.commit()
+
+    def mark_bot(self, bot: str, role: str | None) -> int:
+        """Mark a bot chat's account as one of Alice's clones (role "clone") or unmark it."""
+        convs = self.db.execute(
+            "SELECT peer_uid FROM conversations WHERE kind='bot' AND peer_uid IS NOT NULL"
+            " AND (conv_id=? OR LOWER(TRIM(title))=LOWER(TRIM(?)))", (bot, bot)
+        ).fetchall()
+        for (uid,) in convs:
+            if role == "clone":
+                self.db.execute("INSERT OR IGNORE INTO clone_accounts VALUES (?)", (uid,))
+            else:
+                self.db.execute("DELETE FROM clone_accounts WHERE platform_uid=?", (uid,))
+        self.db.commit()
+        return len(convs)
 
     # ---- exclusions -------------------------------------------------------
     def excluded(self) -> set[str]:
@@ -258,10 +283,14 @@ class ChatStore:
             "conversations_by_kind": dict(q("SELECT kind, COUNT(*) FROM conversations GROUP BY kind")),
             "messages_total": q("SELECT COUNT(*) FROM messages")[0][0],
             "messages_by_alice": q("SELECT COUNT(*) FROM messages WHERE speaker_uid='self' AND forwarded=0")[0][0],
+            "messages_by_clone": q("SELECT COUNT(*) FROM messages WHERE speaker_uid IN"
+                                   " (SELECT platform_uid FROM clone_accounts)")[0][0],
+            "alice_replies_to_clone": q("SELECT COUNT(*) FROM messages WHERE speaker_uid='self' AND talking_to_uid IN"
+                                        " (SELECT platform_uid FROM clone_accounts)")[0][0],
             "messages_by_platform": dict(
                 q("SELECT c.platform, COUNT(*) FROM messages m JOIN conversations c USING(conv_id) GROUP BY 1")
             ),
-            "contacts": q("SELECT COUNT(*) FROM contacts WHERE merged_into IS NULL AND contact_id!='alice'")[0][0],
+            "contacts": q("SELECT COUNT(*) FROM contacts WHERE merged_into IS NULL AND contact_id NOT IN ('alice', 'clone')")[0][0],
             "contacts_merged_away": q("SELECT COUNT(*) FROM contacts WHERE merged_into IS NOT NULL")[0][0],
             "contacts_in_circles": q("SELECT COUNT(DISTINCT contact_id) FROM circles")[0][0],
             "circles": dict(q("SELECT circle, COUNT(*) FROM circles GROUP BY circle")),
