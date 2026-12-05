@@ -97,6 +97,8 @@ _Last updated 2026-12-05 18:25 by Clone making (photo planning)._
 | [GeoCLIP](https://github.com/VicenteVivan/geo-clip) (NeurIPS 2023) | Guesses where a photo was taken from its pixels | Place guesses for photos without GPS (R-26k.8) | candidate |
 | Qwen3.5 / 3.6 35B-A3B vision (llama.cpp mmproj) | The main model family takes images through a projector file | Structured photo tags and captions (R-26c, R-26k.6), if Qwen4 keeps it | candidate |
 | Perceptual hashing (pHash, dHash) | Fingerprint that stays the same after resizing or recompression | Merging copies (R-26a) | used |
+| [iNews](https://arxiv.org/abs/2503.03335) (2025) | Dataset of personal emotional reactions (VAD, emotion, relevance) to image+text posts, with annotator profiles | Image reaction idea (R-26l): profile + own labels help, accuracy modest | background |
+| [Personalized visual emotion by prompt tuning](https://arxiv.org/abs/2509.04480) (2025) | Per-user prompts for a vision model from ~260 labelled images each | Image reaction idea (R-26l), prompt-only stage | candidate |
 | GeoNames / offline reverse geocoding | Coordinates to city and country without internet | Place labels (R-26e) | used |
 
 ## Privacy and data
@@ -104,3 +106,41 @@ _Last updated 2026-12-05 18:25 by Clone making (photo planning)._
 | --- | --- | --- | --- |
 | GLiNER-PII | Local named-entity model for personal data (English) | Redaction; Russian and Hebrew models still to pick | used |
 | [Glyd](https://github.com/surya-koritala/Glyd) | Lossless file and record compressor | Raw archive and backups | candidate |
+
+## From the harness plan (chat sources, training, models)
+| Source | What it is | Used for | Status |
+| --- | --- | --- | --- |
+| [Hindsight is 20/20](https://arxiv.org/abs/2512.12818) | The Hindsight paper | Baseline design for the fork and LocalLake | used |
+| [Hermes Hindsight plugin](https://gitcode.com/ChrisBob/hermes-agent/tree/main/plugins/memory/hindsight) | How Hermes talks to Hindsight | Hermes adapter | used |
+| [I trained an LLM on 75k of my own messages](https://dev.to/niclydon/i-trained-an-llm-on-75k-of-my-own-messages-so-it-would-stop-writing-like-a-chatbot-1dpi) | Personal-message finetune write-up | Voice LoRA recipe and pitfalls | used |
+| [DPO](https://arxiv.org/abs/2305.18290) and [ORPO](https://arxiv.org/abs/2403.07691) | Preference tuning | Push the voice away from assistant-speak | candidate |
+| [Which open-source model to fine-tune in 2026](https://www.ertas.ai/blog/best-open-source-model-fine-tune-2026) | Model comparison article | Picking the voice base | background |
+| [Engram](https://arxiv.org/abs/2601.07372) | Hashed n-gram lookup layer in LLMs | Why Qwen4-class models fit 96 GB RAM | background |
+| [Qwen3.8-Flash-Next / Qwen4 preview](https://www.fonearena.com/blog/490674/qwen3-8-flash-features.html) | Model release article | Main model family | used |
+| [Natasha](https://github.com/natasha/natasha) | Russian NLP toolkit | Russian redaction | candidate |
+| [DiscordChatExporter](https://bellingcat.gitbook.io/toolkit/more/all-tools/discord-chat-exporter.md) | Discord exporter | Chat ingest | used |
+| [sigtop](https://github.com/tbvdm/sigtop), [signal-export](https://github.com/carderne/signal-export) | Signal exporters | Chat ingest | used |
+| [chatpack export guide](https://docs.rs/crate/chatpack/latest/source/docs/EXPORT_GUIDE.md) | Export steps per platform | Chat ingest | used |
+| [GoEmotions](https://arxiv.org/abs/2005.00547) | 27-emotion dataset | Emotion layer | used |
+
+Overview with how each source applies (will / might / could): [Research map sheet](https://claude.ai/artifact/2QX5XWySKuQdgQLnL79rHP).
+
+## Action-based imitation (clone diary, action traces, agentic self)
+Explored in the Clone making thread "Explore action-based self imitation" (D-31). Design: [Action-based imitation doc](https://claude.ai/artifact/E2BFB3wVRAudjxpJiCffzp).
+
+| Source | What it is | Used for | Status |
+| --- | --- | --- | --- |
+| [Generative agent simulations of 1,000 people](https://arxiv.org/abs/2411.10109) (Park et al., 2024) | Interview-built agents matched survey answers 69-75%; people matched themselves 79.5% two weeks later | Scoring the clone against Alice's own consistency (test-retest ceiling) | used |
+| [Twin-2K-500](https://arxiv.org/abs/2505.17479) (2025) | Dataset of 2,000+ people x 500+ questions for digital twins | Benchmark design, test-retest | background |
+| [Digital twins as funhouse mirrors](https://arxiv.org/abs/2509.19088) (2025) | Five distortions of LLM twins: low variety, stereotyping, representation bias, "nice" bias, hyper-rationality | Failure checks in the action evals | used |
+| [IBA-Bench](https://arxiv.org/abs/2608.02171) (2026) | Knowledge-to-action gap: agents know preferences but don't act on them; Hermes Agent scored 58-63 | Scoring "saying" and "doing" separately | used |
+| [Deep Personalization (Coco)](https://arxiv.org/abs/2611.13457) (2026) | Local proactive agent (Qwen-3.5-35B-A3B) learns a user from desktop observation and thumbs up/down, by prompt evolution or LoRA | Suggest rung of the agency ladder; local feasibility | candidate |
+| [General User Models (GUM)](https://arxiv.org/abs/2505.10831) (2025) | Confidence-rated propositions about a user from observation, revised over time; open source | Habit propositions (procedural / self-concept memories) | candidate |
+| [Point of Order](https://arxiv.org/abs/2511.17813) (2025) | Action tags (15-30) per turn make simulated people act, not only talk, like the real ones | Small fixed action tagset for traces | used |
+| [PsyDyBench](https://arxiv.org/abs/2610.04246) (2026) | LLM personas flatten within-person day-to-day dynamics (~0.05 vs human 0.20-0.70) | Flat-dynamics check | used |
+| [One-shot style transfer authorship verification](https://arxiv.org/abs/2510.13302) (2025) | Same-author score from how much one text helps a model predict another | Writing-style score between the two diaries | candidate |
+| [Centaur](https://www.nature.com/articles/s41586-025-09215-4) (Binz et al., Nature 2025) | LLM fine-tuned on many psychology experiments predicts human choices | Background for trained choice prediction | background |
+| [ContextEcho](https://arxiv.org/abs/2605.24279) (2026) | Benchmark for persona drift in long agent sessions | Drift check on long clone runs | candidate |
+| Behaviour cloning / imitation learning | Learning a policy from (situation, action) pairs of a demonstrator | Action predictor trained on her past, backtested with era cutoffs | used |
+| [ActivityWatch](https://activitywatch.net) | Open-source local activity tracker (apps, sites, AFK) with a local API | Trace plugin (no screenshots, messenger titles dropped) | candidate |
+| [Hermes Agent docs](https://hermes-agent.nousresearch.com/docs) | Skills learned from experience, cron, trajectory export | Clone acting; skills kept only if they match her habits | used |
