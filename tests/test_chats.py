@@ -1,0 +1,179 @@
+"""Chat ingest tests. Synthetic exports only: no real chat is ever read here."""
+
+import copy
+import json
+
+import pytest
+
+from replicnyainator.cli import main
+from replicnyainator.plugin import discover_plugins
+from replicnyainator.plugins.chats.ingest import import_telegram
+from replicnyainator.plugins.chats.rules import Rules
+from replicnyainator.plugins.chats.store import ChatStore
+from replicnyainator.plugins.chats.synthetic import SELF_ID, extend_export, make_export, write_export
+from replicnyainator.plugins.chats.telegram import ExportError
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = ChatStore(tmp_path / "chats.sqlite")
+    yield s
+    s.close()
+
+
+def _import(store, tmp_path, data=None, rules=None, name="export", **kw):
+    write_export(tmp_path / name, data)
+    return import_telegram(store, tmp_path / name, rules or Rules(), **kw)
+
+
+def q(store, sql, *a):
+    return store.db.execute(sql, a).fetchall()
+
+
+def test_plugin_is_discovered():
+    assert "chats" in [p.name for p in discover_plugins()]
+
+
+def test_channels_are_never_imported(store, tmp_path):
+    res = _import(store, tmp_path)
+    assert res["skipped_chats"]["channel"] == 2  # including the one she posts in
+    assert q(store, "SELECT COUNT(*) FROM conversations WHERE conv_id IN ('telegram:9001','telegram:9002')")[0][0] == 0
+    # A linked channel's post inside a group is dropped too.
+    assert res["dropped_messages"]["channel_post"] == 1
+    assert q(store, "SELECT COUNT(*) FROM messages WHERE speaker_uid LIKE 'telegram:channel%'")[0][0] == 0
+    # No rule setting brings channels back.
+    store2 = ChatStore(tmp_path / "b.sqlite")
+    loose = Rules(min_own=0, include_bots=True, keep_forward_text=True, group_context=0)
+    res2 = import_telegram(store2, tmp_path / "export", loose)
+    assert res2["skipped_chats"]["channel"] == 2
+    store2.close()
+
+
+def test_chats_she_never_wrote_in_are_skipped(store, tmp_path):
+    res = _import(store, tmp_path)
+    assert res["skipped_chats"]["never_wrote"] == 2  # public group she reads, DM with only a forward
+    convs = {r[0] for r in q(store, "SELECT conv_id FROM conversations")}
+    assert "telegram:5002" not in convs and "telegram:2003" not in convs
+    for conv_id, own in q(store, "SELECT conv_id, SUM(speaker_uid='self' AND forwarded=0) FROM messages GROUP BY 1"):
+        assert own >= 1, conv_id
+
+
+def test_left_groups_saved_and_bots(store, tmp_path):
+    res = _import(store, tmp_path)
+    convs = {r[0]: r[1] for r in q(store, "SELECT conv_id, kind FROM conversations")}
+    assert convs["telegram:5003"] == "group"           # left supergroup she wrote in
+    assert convs[f"telegram:{SELF_ID}"] == "saved"
+    assert "telegram:7777" not in convs and res["skipped_chats"]["bot"] == 1
+    store2 = ChatStore(tmp_path / "b.sqlite")
+    import_telegram(store2, tmp_path / "export", Rules(include_bots=True))
+    assert q(store2, "SELECT kind FROM conversations WHERE conv_id='telegram:7777'") == [("bot",)]
+    store2.close()
+
+
+def test_reimport_only_adds_new(store, tmp_path):
+    first = _import(store, tmp_path)
+    again = _import(store, tmp_path)
+    assert again["counts"]["messages_new"] == 0
+    assert again["counts"]["messages_already_had"] == first["counts"]["messages_new"]
+    later = extend_export(make_export(), extra=5)
+    res = _import(store, tmp_path, later, name="later")
+    # 3 direct chats x 5 new, plus the chat she only forwarded into: now that she
+    # wrote there it comes in whole (5 old messages, 1 forward, 5 new).
+    assert res["counts"]["messages_new"] == 15 + 11
+    assert res["counts"]["contacts_new"] == 1
+
+
+def test_edits_update_text(store, tmp_path):
+    data = make_export()
+    _import(store, tmp_path, data)
+    edited = copy.deepcopy(data)
+    msg = edited["chats"]["list"][0]["messages"][0]
+    msg["text"], msg["edited_unixtime"] = "new text", str(int(msg["date_unixtime"]) + 99)
+    res = _import(store, tmp_path, edited, name="edited")
+    assert res["counts"]["messages_updated"] == 1 and res["counts"]["messages_new"] == 0
+    assert q(store, "SELECT text FROM messages WHERE conv_id='telegram:2000' AND msg_id=?", str(msg["id"])) == [("new text",)]
+
+
+def test_forwards_lose_their_text(store, tmp_path):
+    _import(store, tmp_path)
+    rows = q(store, "SELECT text FROM messages WHERE forwarded=1")
+    assert rows and all(t == "" for (t,) in rows)
+
+
+def test_group_context_window(store, tmp_path):
+    _import(store, tmp_path, rules=Rules(group_context=2))
+    n_small = q(store, "SELECT COUNT(*) FROM messages WHERE conv_id='telegram:5001'")[0][0]
+    store2 = ChatStore(tmp_path / "b.sqlite")
+    import_telegram(store2, tmp_path / "export", Rules(group_context=0))
+    n_all = q(store2, "SELECT COUNT(*) FROM messages WHERE conv_id='telegram:5001'")[0][0]
+    store2.close()
+    assert n_small < n_all
+    # A reply to Alice is kept even outside the window.
+    assert q(store, "SELECT talking_to_uid FROM messages WHERE conv_id='telegram:5001' AND text='replying to alice'") == [("self",)]
+
+
+def test_talking_to_and_stable_contact_ids(store, tmp_path):
+    _import(store, tmp_path)
+    rows = q(store, "SELECT speaker, talking_to FROM messages_v WHERE conv_id='telegram:2000'")
+    assert {r for r in rows} <= {("alice", "PERSON_0001"), ("PERSON_0001", "alice")}
+    ids_before = dict(q(store, "SELECT platform_uid, contact_id FROM identities"))
+    _import(store, tmp_path, extend_export(make_export()), name="later")
+    ids_after = dict(q(store, "SELECT platform_uid, contact_id FROM identities"))
+    assert all(ids_after[k] == v for k, v in ids_before.items())
+
+
+def test_merge_and_circles(store, tmp_path):
+    _import(store, tmp_path)
+    store.add_circle("PERSON_0002", "close")
+    kept = store.merge("PERSON_0001", "PERSON_0002")
+    assert kept == "PERSON_0001"
+    assert store.resolve("PERSON_0002") == "PERSON_0001"  # an id handed out earlier still resolves
+    assert q(store, "SELECT circle FROM circles WHERE contact_id='PERSON_0001'") == [("close",)]
+    speakers = {r[0] for r in q(store, "SELECT speaker FROM messages_v WHERE conv_id='telegram:2001'")}
+    assert speakers == {"alice", "PERSON_0001"}
+    # New contacts never reuse an id.
+    store.merge("PERSON_0003", "PERSON_0001")
+    assert store.resolve("PERSON_0002") == "PERSON_0003"
+
+
+def test_single_chat_export_needs_self_id(store, tmp_path):
+    one = make_export()["chats"]["list"][0]
+    with pytest.raises(ExportError):
+        _import(store, tmp_path, one)
+    res = _import(store, tmp_path, one, name="one", self_id=str(SELF_ID))
+    assert res["counts"]["chats_kept_direct"] == 1
+    _import(store, tmp_path)  # a full export after: same account, fine
+    other = make_export()
+    other["personal_information"]["user_id"] = 42
+    with pytest.raises(ExportError):
+        _import(store, tmp_path, other, name="other")
+
+
+def test_exclude_by_hand(store, tmp_path):
+    _import(store, tmp_path)
+    assert store.exclude("telegram:2000") > 0
+    res = _import(store, tmp_path)
+    assert res["skipped_chats"]["excluded_by_you"] == 1
+    assert q(store, "SELECT COUNT(*) FROM messages WHERE conv_id='telegram:2000'")[0][0] == 0
+
+
+def test_cli_prints_no_text_or_names(tmp_path, capsys):
+    write_export(tmp_path / "export")
+    db = str(tmp_path / "c.sqlite")
+    assert main(["chats", "import", "telegram", str(tmp_path / "export"), "--db", db]) == 0
+    assert main(["chats", "stats", "--db", db]) == 0
+    assert main(["chats", "list", "--db", db]) == 0
+    assert main(["chats", "contacts", "list", "--db", db]) == 0
+    assert main(["chats", "dump", "--db", db, "--out", str(tmp_path / "m.jsonl")]) == 0
+    out = capsys.readouterr().out
+    assert "Fake Person" not in out and "Alice Test" not in out and "Fake Group" not in out
+    for word in ("tea moon", "channel post", "replying to alice"):
+        assert word not in out
+    first = json.loads((tmp_path / "m.jsonl").read_text().splitlines()[0])
+    assert {"speaker", "talking_to", "conv_kind", "text"} <= set(first)
+
+
+def test_dry_run_writes_nothing(store, tmp_path):
+    res = _import(store, tmp_path, dry_run=True)
+    assert res["counts"]["messages_kept"] > 0
+    assert q(store, "SELECT COUNT(*) FROM messages")[0][0] == 0
