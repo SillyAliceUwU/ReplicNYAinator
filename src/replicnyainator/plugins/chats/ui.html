@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ReplicNYAinator · chats</title>
+<title>ReplicNYAinator</title>
 <style>
   :root { --bg:#16151c; --panel:#1f1d28; --line:#2f2c3b; --text:#ecebf3; --dim:#9a97ab; --accent:#c79bff; --ok:#7fd6a4; --warn:#ffb86b; --bad:#ff7b8a; }
   * { box-sizing:border-box; }
@@ -47,13 +47,14 @@
 </head>
 <body>
 <header>
-  <h1>Replic<span>NYA</span>inator · chats</h1>
+  <h1>Replic<span>NYA</span>inator</h1>
   <nav id="nav">
     <button data-tab="import" class="on">Import</button>
     <button data-tab="chats">Chats</button>
     <button data-tab="bots">Bots</button>
     <button data-tab="people">People</button>
     <button data-tab="excluded">Excluded</button>
+    <button data-tab="mindmap">Mind map</button>
   </nav>
 </header>
 <main>
@@ -111,6 +112,28 @@
       <table id="exTable"></table>
     </div>
   </section>
+  <section id="mindmap">
+    <div class="card">
+      <div class="row">
+        <button class="b main" id="mmDemo">Build the demo map</button>
+        <span class="hint" style="margin:0">Fake memories, to see how the map works before using a real bank.</span>
+      </div>
+    </div>
+    <div class="card">
+      <p class="hint" style="margin:0 0 10px">Real bank: start the Hindsight database that holds it (a copy of the backup is safest; nothing in it is ever changed), then paste its address.</p>
+      <div class="row">
+        <input class="path" id="mmDsn" type="text" placeholder="postgresql://user@localhost:5432/hindsight">
+        <input type="text" id="mmSchema" placeholder="schema (optional)" style="width:150px">
+        <button class="b" id="mmBanks">List banks</button>
+      </div>
+      <table id="mmBankTable" style="margin-top:10px"></table>
+      <div id="mmOut" class="msg"></div>
+    </div>
+    <div class="card">
+      <p class="hint" style="margin:0 0 10px">Built maps. Each opens in a new tab and works offline; the files stay in the <span class="mono">maps</span> folder on this PC.</p>
+      <table id="mmMapTable"></table>
+    </div>
+  </section>
 </main>
 <script>
 const TOKEN = "__TOKEN__";
@@ -155,7 +178,7 @@ $("nav").onclick = (e) => {
   const tab = e.target.dataset.tab; if (!tab) return;
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === tab));
-  ({ import: loadStats, chats: loadChats, bots: loadBots, people: loadPeople, excluded: loadExcluded })[tab]();
+  ({ import: loadStats, chats: loadChats, bots: loadBots, people: loadPeople, excluded: loadExcluded, mindmap: loadMaps })[tab]();
 };
 
 // ---- import ----
@@ -279,6 +302,50 @@ async function loadExcluded() {
   ], rows, { i: 1, dir: -1, redraw: loadExcluded });
   if (!rows.length) $("exTable").replaceChildren(el("tr", {}, el("td", { textContent: "Nothing excluded." })));
 }
+
+// ---- mind map ----
+const openMap = (name) => window.open(`/map/${encodeURIComponent(name)}?t=${encodeURIComponent(TOKEN)}`, "_blank");
+const mmSay = (text, cls = "") => { const o = $("mmOut"); o.className = "msg " + cls; o.textContent = text; };
+const mapStats = (s) => s && s.memories !== undefined ? `${s.memories} memories · ${s.areas} areas · ${s.max_depth} levels deep · ${s.links} links` : "";
+async function loadMaps() {
+  let rows = [];
+  try { rows = await api("/api/mindmap/maps"); } catch (e) { mmSay(e.message, "err"); }
+  table($("mmMapTable"), [
+    { label: "Map", key: "name" },
+    { label: "Built", render: r => day(r.built_unix) },
+    { label: "Size", render: r => mapStats(r.stats) },
+    { label: "", render: r => { const b = el("button", { className: "b small", textContent: "Open" }); b.onclick = () => openMap(r.name); return b; } },
+  ], rows, { i: 1, dir: -1, redraw: loadMaps });
+  if (!rows.length) $("mmMapTable").replaceChildren(el("tr", {}, el("td", { textContent: "No maps yet. Build the demo, or a real bank above." })));
+  $("mmDsn").value = $("mmDsn").value || localStorage.getItem("replic.dsn") || "";
+}
+async function busy(btn, label, fn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = label;
+  try { await fn(); } catch (e) { mmSay(e.message, "err"); } finally { btn.disabled = false; btn.textContent = old; }
+}
+$("mmDemo").onclick = () => busy($("mmDemo"), "Building…", async () => {
+  mmSay("Building the demo map…");
+  const r = await api("/api/mindmap/demo", {});
+  mmSay("Demo map built: " + mapStats(r.stats), "ok"); await loadMaps(); openMap(r.name);
+});
+$("mmBanks").onclick = () => busy($("mmBanks"), "Looking…", async () => {
+  mmSay("Connecting…");
+  const rows = await api("/api/mindmap/banks", { dsn: $("mmDsn").value, schema: $("mmSchema").value });
+  localStorage.setItem("replic.dsn", $("mmDsn").value);
+  mmSay(rows.length ? `${rows.length} bank(s) found.` : "Connected, but no banks found in this database.", rows.length ? "ok" : "");
+  table($("mmBankTable"), [
+    { label: "Bank", key: "bank_id" },
+    { label: "Memories", key: "memories", num: true },
+    { label: "Map name", render: r => { r._name = r._name || (r.bank_id.replace(/[^A-Za-z0-9_.-]/g, "-").slice(0, 40) || "bank");
+        const i = el("input", { type: "text", value: r._name, style: "width:160px" }); i.oninput = () => r._name = i.value; return i; } },
+    { label: "", render: r => { const b = el("button", { className: "b small main", textContent: "Build map" });
+        b.onclick = () => busy(b, "Building… (can take minutes)", async () => {
+          mmSay(`Exporting and building ${r.memories} memories…`);
+          const res = await api("/api/mindmap/build", { dsn: $("mmDsn").value, schema: $("mmSchema").value, bank_id: r.bank_id, name: r._name });
+          mmSay("Map built: " + mapStats(res.stats), "ok"); await loadMaps(); openMap(res.name);
+        }); return b; } },
+  ], rows, { i: 1, dir: -1, redraw: () => {} });
+});
 
 loadStats();
 </script>
