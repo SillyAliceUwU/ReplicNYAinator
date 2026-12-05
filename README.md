@@ -15,6 +15,19 @@ Shared handoff with LocalLake: `docs/orbit/` in SillyAliceUwU/LocalLake.
 - `src/replicnyainator/plugins/mindmap/`: the first plugin, the mind-area map. It lives here
   until its interface settles, then moves to its own repo.
 
+## Start here: the window (no commands needed)
+
+On Windows, double-click **`start-ui.bat`** in this folder. The first run installs what it
+needs (a few minutes); after that it opens in seconds. It opens a page in your browser at
+`http://127.0.0.1:8765/`, which only this PC can reach:
+
+- **Import / Chats / Bots / People / Excluded:** bring in chat exports and sort them.
+- **Mind map:** build the demo map, or paste the address of a Hindsight database, list its
+  banks and build a map of one with a click. Maps open in a new tab and stay in `maps/`.
+
+Close the black window to stop it. On another system, run
+`uv run --extra mindmap --extra export replic chats ui`.
+
 ## Mind-area map (proof of concept)
 
 Builds overlapping, zoomable groups of memories ("mind areas") from a Hindsight bank and

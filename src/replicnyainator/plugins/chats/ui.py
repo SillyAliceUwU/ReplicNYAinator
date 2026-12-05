@@ -20,6 +20,24 @@ from .store import ChatStore
 from .telegram import ExportError
 
 PAGE = Path(__file__).with_name("ui.html")
+MAPS_DIR = Path("maps")        # same folders the `replic mindmap` commands use,
+EXPORTS_DIR = Path("exports")  # relative to where the UI was started
+
+
+def mindmap_api(method: str, path: str, body: dict | None = None):
+    """The Mind map tab. Kept apart from the chat store; returns ids and counts only."""
+    from ..mindmap import ui_api
+
+    if method == "GET" and path == "/api/mindmap/maps":
+        return ui_api.list_maps(MAPS_DIR)
+    if method == "POST" and path == "/api/mindmap/demo":
+        return ui_api.demo(MAPS_DIR)
+    if method == "POST" and path == "/api/mindmap/banks":
+        return ui_api.banks(body.get("dsn", ""), body.get("schema"))
+    if method == "POST" and path == "/api/mindmap/build":
+        return ui_api.build_bank(body.get("dsn", ""), body["bank_id"], body.get("schema"),
+                                 body.get("name", ""), MAPS_DIR, EXPORTS_DIR)
+    raise KeyError(path)
 
 
 def _rows(store: ChatStore, sql: str, *args) -> list[dict]:
@@ -131,6 +149,14 @@ def make_handler(db: Path, token: str, port: int):
                 return False
             return True
 
+        def _run_plain(self, fn):
+            try:
+                self._send(200, fn())
+            except (KeyError, ValueError) as e:
+                self._send(400, {"error": str(e)})
+            except Exception as e:  # noqa: BLE001
+                self._send(500, {"error": f"{type(e).__name__}: {e}"})
+
         def _run(self, fn):
             try:
                 with lock:
@@ -150,8 +176,24 @@ def make_handler(db: Path, token: str, port: int):
                 if self._guard(False):
                     self._send(200, PAGE.read_text(encoding="utf-8").replace("__TOKEN__", token).encode(), "text/html")
                 return
+            if path.startswith("/map/"):
+                # opened in a new tab, which can't send the header, so the token rides in the query
+                from urllib.parse import parse_qs, urlparse
+                q = parse_qs(urlparse(self.path).query)
+                if self._guard(False) and secrets.compare_digest((q.get("t") or [""])[0], token):
+                    from ..mindmap import ui_api
+                    try:
+                        self._send(200, ui_api.map_file(MAPS_DIR, path[5:]).read_bytes(), "text/html")
+                    except (KeyError, ValueError):
+                        self._send(404, {"error": "no such map"})
+                elif self.headers.get("Host") in allowed_hosts:
+                    self._send(403, {"error": "bad token"})
+                return
             if self._guard(True):
-                self._run(lambda s: api_get(s, path))
+                if path.startswith("/api/mindmap/"):
+                    self._run_plain(lambda: mindmap_api("GET", path))
+                else:
+                    self._run(lambda s: api_get(s, path))
 
         def do_POST(self):
             if not self._guard(True):
@@ -162,7 +204,10 @@ def make_handler(db: Path, token: str, port: int):
             except json.JSONDecodeError:
                 self._send(400, {"error": "bad json"})
                 return
-            self._run(lambda s: api_post(s, self.path, body))
+            if self.path.startswith("/api/mindmap/"):
+                self._run_plain(lambda: mindmap_api("POST", self.path, body))
+            else:
+                self._run(lambda s: api_post(s, self.path, body))
 
     return Handler
 
