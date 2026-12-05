@@ -2,7 +2,7 @@
 
 ## Privacy rule (from Alice, applies to every Claude session)
 
-- Never read, print, open or commit memory contents: Hindsight banks, `exports/`, `maps/`,
+- Never read, print, open or commit memory contents: Hindsight banks, `exports/`, `maps/`, `data/`, `inbox/`,
   chat exports, diary files, or the private bank. Work from code, configs, logs, aggregate
   scores and synthetic data only.
 - Tools that touch real data print counts and errors only, never message or memory text.
