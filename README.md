@@ -17,7 +17,15 @@ Shared handoff with LocalLake: `docs/orbit/` in SillyAliceUwU/LocalLake.
 
 ## Start here: the window (no commands needed)
 
-On Windows, double-click **`start-ui.bat`** in this folder. The first run installs what it
+**Easiest:** download `ReplicNYAinator.exe` from the
+[ui-latest release](https://github.com/SillyAliceUwU/ReplicNYAinator/releases/tag/ui-latest), put it
+in this folder and double-click it. Nothing to install; it uses `data/`, `maps/` and `exports/`
+next to itself, so it shares the store with the commands below. A new build appears there after
+every change to `main` (`.github/workflows/windows-exe.yml`). Windows may warn that the app is
+unsigned: "More info", then "Run anyway". Temporary: once the UI lives inside the main harness
+program, the .exe, its workflow and `start-ui.bat` are removed.
+
+Or, on Windows, double-click **`start-ui.bat`** in this folder. The first run installs what it
 needs (a few minutes); after that it opens in seconds. It opens a page in your browser at
 `http://127.0.0.1:8765/`, which only this PC can reach:
 

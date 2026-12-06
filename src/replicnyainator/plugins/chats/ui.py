@@ -214,9 +214,14 @@ def make_handler(db: Path, token: str, port: int):
 
 def serve(db: Path, port: int = 8765, open_browser: bool = True) -> None:
     token = secrets.token_urlsafe(24)
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(Path(db), token, port))
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", port), None)
+    except OSError:  # port taken (maybe the UI is already open): use any free one
+        server = ThreadingHTTPServer(("127.0.0.1", 0), None)
+    port = server.server_address[1]
+    server.RequestHandlerClass = make_handler(Path(db), token, port)
     url = f"http://127.0.0.1:{port}/"
-    print(f"chat store UI at {url}  (Ctrl+C to stop)")
+    print(f"chat store UI at {url}  (Ctrl+C to stop)", flush=True)
     if open_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
