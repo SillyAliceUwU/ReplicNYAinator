@@ -57,6 +57,7 @@ def make_export(seed: int = 7, start: int = 1_577_836_800) -> dict:
     rng = random.Random(seed)
     me = "Alice Test"
     people = {2000 + i: f"Fake Person {i}" for i in range(12)}
+    people[2002] = "Fake Mom"  # a family-looking name, for circle suggestions
     chats, left = [], []
 
     def chat(cid, name, ctype, msgs):

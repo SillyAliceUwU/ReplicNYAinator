@@ -54,6 +54,16 @@
   .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; background:var(--line); color:var(--dim); margin:1px 3px 1px 0; }
   .tag.clone { background:#4a2650; color:var(--accent); }
   .tag x { cursor:pointer; margin-left:4px; color:var(--bad); }
+  .tag.idea { background:transparent; border:1px dashed var(--accent2); color:var(--accent2); cursor:pointer; }
+  .tag.idea:hover { background:rgba(195,161,255,.12); }
+  .ideas { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:12px; }
+  .idea-card { background:var(--bg2); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .idea-card .name { font-weight:800; width:100%; margin-bottom:6px; }
+  .idea-card .why { color:var(--dim); font-size:12px; margin-bottom:8px; }
+  .variants { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px; }
+  .variants .tag { cursor:pointer; } .variants .tag.on { background:var(--accent2); color:#2a1230; }
+  .members { display:flex; flex-wrap:wrap; gap:4px 10px; max-height:150px; overflow:auto; margin-bottom:10px; font-size:13px; }
+  .members label { color:var(--text); }
   .stats { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px; }
   .stat { background:var(--bg2); border-radius:12px; padding:10px 12px; border:1px solid var(--line); }
   .stat b { display:block; font-size:22px; font-variant-numeric:tabular-nums; color:var(--accent); }
@@ -166,6 +176,14 @@
   </section>
 
   <section id="people">
+    <div class="card" id="ideasCard">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">✨ Circle ideas</h2>
+        <button class="b main" id="ideasAll">✅ Approve every idea as shown</button>
+      </div>
+      <p class="hint" style="margin:4px 0 12px">Guessed from your own chats on this PC: how much and how often you write to someone, family-looking names, and the groups you share. Pick a name, untick anyone who doesn't fit, approve. What you untick or skip won't be suggested again.</p>
+      <div class="ideas" id="ideas"></div>
+    </div>
     <div class="card">
       <div class="row filter">
         <input type="text" id="peopleFilter" placeholder="🔎 filter by name, id or circle">
@@ -386,7 +404,57 @@ async function loadBots() {
 
 // ---- people ----
 let people = []; const ticked = []; const peopleSort = { i: 2, dir: -1, redraw: drawPeople };
-async function loadPeople() { people = await api("/api/contacts"); ticked.length = 0; drawPeople(); }
+let ideas = [], hiddenIdeas = new Set();
+async function loadPeople() {
+  [people, ideas] = await Promise.all([api("/api/contacts"), api("/api/circle-ideas")]);
+  ticked.length = 0; drawIdeas(); drawPeople();
+}
+const personLabel = (m) => (m.names && m.names.length ? m.names[0] : m.contact_id);
+function drawIdeas() {
+  const box = $("ideas"); box.replaceChildren();
+  const shown = ideas.filter(i => !hiddenIdeas.has(i.circle + "|" + i.kind));
+  $("ideasAll").style.display = shown.length ? "" : "none";
+  if (!shown.length) { box.style.display = "block"; empty(box, people.length ? "No new ideas right now. They come back after your next import." : "Ideas show up here after an import."); return; }
+  box.style.display = "";
+  for (const idea of shown) {
+    const name = el("input", { type: "text", value: idea.circle, className: "name" });
+    idea._name = idea.circle; name.oninput = () => { idea._name = name.value; vars.querySelectorAll(".tag").forEach(t => t.classList.toggle("on", t.textContent === name.value)); };
+    const vars = el("div", { className: "variants" });
+    for (const v of idea.variants) {
+      const t = el("span", { className: "tag" + (v === idea.circle ? " on" : ""), textContent: v });
+      t.onclick = () => { name.value = v; name.oninput(); };
+      vars.append(t);
+    }
+    const mem = el("div", { className: "members" });
+    idea._boxes = idea.members.map(m => {
+      const c = el("input", { type: "checkbox", checked: true });
+      mem.append(el("label", { title: m.why + " · " + m.contact_id }, c, document.createTextNode(personLabel(m))));
+      return [m.contact_id, c];
+    });
+    const ok = el("button", { className: "b main small", textContent: `✅ Add ticked (${idea.members.length})` });
+    const upd = () => ok.textContent = `✅ Add ticked (${idea._boxes.filter(([, c]) => c.checked).length})`;
+    idea._boxes.forEach(([, c]) => c.onchange = upd);
+    ok.onclick = async () => { await applyIdea(idea); loadPeople(); };
+    const later = el("button", { className: "b small", textContent: "Not now" });
+    later.onclick = () => { hiddenIdeas.add(idea.circle + "|" + idea.kind); drawIdeas(); };
+    const never = el("button", { className: "b small danger", textContent: "🙅 Never suggest" });
+    never.onclick = async () => { await api("/api/circle-ideas/apply", { circle: idea.circle, accept: [], skip: idea.members.map(m => m.contact_id) }); loadPeople(); };
+    box.append(el("div", { className: "idea-card" }, name, vars,
+      el("div", { className: "why", textContent: `${idea.reason} · ${idea.members.length} ${idea.members.length === 1 ? "person" : "people"}` }),
+      mem, el("div", { className: "row" }, ok, later, never)));
+  }
+}
+async function applyIdea(idea) {
+  const accept = idea._boxes.filter(([, c]) => c.checked).map(([id]) => id);
+  const skip = idea._boxes.filter(([, c]) => !c.checked).map(([id]) => id);
+  return api("/api/circle-ideas/apply", { circle: (idea._name || idea.circle).trim(), accept, skip, skip_as: idea.circle });
+}
+$("ideasAll").onclick = async () => {
+  const shown = ideas.filter(i => !hiddenIdeas.has(i.circle + "|" + i.kind));
+  if (!confirm(`Approve ${shown.length} circle ideas as they are shown?`)) return;
+  for (const i of shown) await applyIdea(i);
+  loadPeople();
+};
 function drawPeople() {
   const f = $("peopleFilter").value.toLowerCase();
   const rows = people.filter(p => !f || p.contact_id.toLowerCase().includes(f) || p.names.join(" ").toLowerCase().includes(f) || p.circles.join(" ").toLowerCase().includes(f));
@@ -402,6 +470,12 @@ function drawPeople() {
         for (const c of r.circles) { const x = el("x", { textContent: "×", title: "remove" });
           x.onclick = async () => { await api("/api/circle", { contact_id: r.contact_id, circle: c, remove: true }); loadPeople(); };
           wrap.append(el("span", { className: "tag", textContent: c }, x)); }
+        for (const idea of ideas) {
+          if (!idea.members.some(m => m.contact_id === r.contact_id)) continue;
+          const t = el("span", { className: "tag idea", textContent: "+ " + idea.circle + "?", title: "suggested: click to add" });
+          t.onclick = async () => { await api("/api/circle-ideas/apply", { circle: idea.circle, accept: [r.contact_id], skip: [] }); loadPeople(); };
+          wrap.append(t);
+        }
         const inp = el("input", { type: "text", placeholder: "+ circle" });
         inp.setAttribute("list", "circleList"); inp.style.cssText = "width:110px;padding:3px 6px";
         inp.onkeydown = async (e) => { if (e.key === "Enter" && inp.value.trim()) { await api("/api/circle", { contact_id: r.contact_id, circle: inp.value }); loadPeople(); } };

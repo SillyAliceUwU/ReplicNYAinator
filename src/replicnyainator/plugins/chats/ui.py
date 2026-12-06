@@ -58,6 +58,10 @@ def api_get(store: ChatStore, path: str):
             " ELSE (SELECT r.final_id FROM identities i JOIN contact_resolved r ON r.contact_id=i.contact_id"
             "       WHERE i.platform_uid=c.peer_uid) END AS peer_contact"
             " FROM conversations c LEFT JOIN messages m USING(conv_id) GROUP BY c.conv_id ORDER BY yours DESC")
+    if path == "/api/circle-ideas":
+        from .circles import suggest
+
+        return suggest(store)
     if path == "/api/excluded":
         return _rows(store, "SELECT conv_id, added_unix FROM excluded ORDER BY added_unix DESC")
     if path == "/api/contacts":
@@ -104,6 +108,10 @@ def api_post(store: ChatStore, path: str, body: dict):
         return {"kept": store.merge(body["keep"], body["other"])}
     if path == "/api/pick-folder":
         return {"path": _pick_folder()}
+    if path == "/api/circle-ideas/apply":
+        from .circles import apply
+
+        return apply(store, body["circle"], body.get("accept", []), body.get("skip", []), body.get("skip_as"))
     if path == "/api/check-path":
         return check_path(body.get("path", ""))
     raise KeyError(path)
