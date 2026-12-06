@@ -12,6 +12,7 @@ Shared handoff with LocalLake: `docs/orbit/` in SillyAliceUwU/LocalLake.
   `replicnyainator.plugins` entry-point group, so each one can later move to its own repo.
 - `src/replicnyainator/cli.py`: the `replic` command, one subcommand per plugin.
 - `src/replicnyainator/plugins/chats/`: chat export ingest into one normalized store.
+- `src/replicnyainator/plugins/bank/`: loads your own chat messages into a Hindsight bank.
 - `src/replicnyainator/plugins/mindmap/`: the first plugin, the mind-area map. It lives here
   until its interface settles, then moves to its own repo.
 
@@ -140,3 +141,19 @@ to also test the exporter against a Hindsight-shaped database.
 ## Licenses
 
 d3 v7.9.2 is bundled in `plugins/mindmap/vendor/` under the ISC license (`d3.LICENSE`).
+
+## Loading your chats into a Hindsight bank (M1)
+
+After a chat import, send your own messages to a fresh bank (Hindsight must be running):
+
+```
+replic bank load --dry-run            # counts only, sends nothing
+replic bank load --bank alice         # send; re-runs send only new or changed days
+replic bank status                    # what has been loaded
+```
+
+One Hindsight document per chat per day, holding only your own messages: other people's
+words stay out, and words of bots you marked as your clones are never loaded. Every memory
+is tagged `layer:alice` and, in one-to-one chats, `talking_to:PERSON_nnnn`. Set
+`HINDSIGHT_URL` (default `http://localhost:8888`) and `HINDSIGHT_API_KEY` if your server
+needs them. The command prints counts and errors only.
