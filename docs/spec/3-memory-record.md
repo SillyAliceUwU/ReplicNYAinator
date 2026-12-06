@@ -9,7 +9,9 @@ A memory carries about 40 fields in ten groups. The stock memory software alread
 | Field | Type | Meaning | Status |
 | --- | --- | --- | --- |
 | memory_id | id | Unique, permanent identifier | Stock |
-| bank | id | Main or private bank; one set of banks per person | Decided (R-1, R-2, R-7) |
+| bank | id | The owner's single bank; each person gets their own | Decided (R-1, R-7) |
+| layer | enum | `alice` (her memories), `clone` (the replica's thoughts, replies and growing-era notes, detachable) or `private` (locked, own key, readable only in private mode). Links cross layers; recall filters by layer, default `alice` | Decided (D-47, D-50, R-27) |
+| period | label | Named timeline period resolvable by occurred time (for a period that differs from her current self); used as a learned recall feature, not only a filter | Decided (D-49) |
 | text | text | The memory as a short first-person statement | Stock |
 | fact_type | enum | World fact, experience, or observation (a belief consolidated from many memories) | Stock |
 | kind | enum | Events, facts, emotional, relational, habits and skills, self-image. Changes how it is recalled, corrected and retold | Decided (R-11) |
@@ -59,7 +61,7 @@ A memory carries about 40 fields in ten groups. The stock memory software alread
 
 | Field | Type | Meaning | Status |
 | --- | --- | --- | --- |
-| private_pointer | pointer | Link to the fuller version in the private bank; resolves only in private mode | Decided (R- 3) |
+| private_pointer | pointer | Link to the fuller version in the private layer; resolves only in private mode. Since D-50 the private memory sits in the same bank, so this is an ordinary link to a locked memory: everyday recall can pass through it without reading it | Decided (R-3, D-50) |
 | routing_class | enum | Why it was routed: ordinary, someone else's private detail, screenshot text, sensitive photo | Proposed |
 
 ### Replica output (bleed protection)
@@ -90,7 +92,7 @@ A memory carries about 40 fields in ten groups. The stock memory software alread
 
 ## The mental-state vector
 
-Every message the owner wrote gets a mental-state vector: 48 values of one byte each (0 to 255), estimated from the text and its timing. It is stored on the replica's side, keyed by message, and joined to memories through their sources. Ten million messages need about 480 MB. The layers are decided (D-27); the exact byte layout below is proposed and may change after the first estimator is tested. The vector models the owner's patterns so the replica can think and react the way she does. It is not a diagnostic instrument, and any sensitive context the owner chooses to add is held only in the private bank.
+Every message the owner wrote gets a mental-state vector: 48 values of one byte each (0 to 255), estimated from the text and its timing. It is stored on the replica's side, keyed by message, and joined to memories through their sources. Ten million messages need about 480 MB. The layers are decided (D-27); the exact byte layout below is proposed and may change after the first estimator is tested. The vector models the owner's patterns so the replica can think and react the way she does. It is not a diagnostic instrument, and any sensitive context the owner chooses to add is held only in the private layer.
 
 | Bytes | Layer | Values | Research basis |
 | --- | --- | --- | --- |
@@ -127,11 +129,11 @@ A photo is a memory of kind photo and carries every field above, plus:
 | perceptual_hash | Fingerprint of how it looks; merges resized and recompressed copies | Decided (R-26a) |
 | path | Where the original sits on the owner's disk; pixels are never copied | Decided (R-26) |
 | taken_at, time_source | Camera time, else chat time, else file time | Decided (R-26b) |
-| place | Named place and city label; exact coordinates only in the private bank | Proposed (R-26e) |
+| place | Named place and city label; exact coordinates only in the private layer | Proposed (R-26e) |
 | caption | Short description written by a local vision model; marked derived | Decided (R-26c) |
 | tags | Each with label_source (which of the ten tools), confidence and confirmed_by_owner | Decided (R-26k) |
 | person links | Pseudonymous person ids, only for face groups the owner confirmed | Decided (R-26d) |
-| face vectors, face clusters | 512-number face fingerprints and unnamed groups: private bank only | Decided (R-26d, D- 35) |
+| face vectors, face clusters | 512-number face fingerprints and unnamed groups: private layer only | Decided (R-26d, D-35) |
 
 Voice memos add a transcript (derived) and the audio file pointer; videos add key frames, treated as photos, and their audio.
 

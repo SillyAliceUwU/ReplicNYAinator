@@ -4,7 +4,19 @@ This tab specifies how the system is built: what code exists, how it is organise
 
 ## What exists today
 
-As of 5 December 2026 the replica's repository holds a working core and one plugin, about 900 lines of Python with 10 automated tests, under review in a pull request.
+*Updated 6 December 2026.* The replica's repository holds a working core and four plugins (map, chat ingest, bank loader, agent-framework setup), a local web interface and a double-click Windows program, with automated tests on synthetic data that run on every pull request. The original 5 December inventory of the core and map follows; the parts added since are listed after it.
+
+**Added 5 to 6 December:**
+
+| Part | What it does | State |
+| --- | --- | --- |
+| Chat ingest (`replic chats`) | Imports Telegram desktop exports into one normalised local store (about 60,000 messages a second, standard library only). Channels are never imported and chats the owner never wrote in are skipped (D-42); bot chats are kept, and bots she marks as her replicas speak as the replica (D-43). Every person gets a permanent pseudonymous contact id; merges keep old ids resolving; re-imports add only new messages. | Written, tested; real run pending (issue #14) |
+| Circle and topic suggestions | Proposes circles of people (closeness tiers, family words in three languages, group membership) and topic circles (word statistics plus clustering, or the owner's local model server); she approves or skips in groups. | Written, tested |
+| Bank loader (`replic bank load`) | Sends only the owner's own messages to the main bank, one document per chat per day, tagged with the `alice` layer and the contact id she was talking to; replica words are never sent. | Written, tested |
+| Agent-framework setup (`replic hermes`) | Writes the framework's memory settings (recall only the owner's layer, retain into the replica layer), a starter persona, and checks every connection. | Written, tested |
+| Local interface | Tabs for import, chats, bots, people, excluded chats and the mind map, a demo mode with fake chats, and a map "Tune the look" panel; packaged as a Windows program built on every change. | Written |
+
+Original inventory (5 December):
 
 | Part | What it does | State |
 | --- | --- | --- |
@@ -73,7 +85,7 @@ Each module is a plugin with one job, its own tests, and its own synthetic test 
 | Mind (thinking loop) | A cue and the current state | Thought chain, mood update, reply draft | Memory software recall, model server | Phase 5 |
 | State | Messages and their timing | Mental-state vectors, daily summaries, the replica's mood | Emotion classifier, state-space model | Phase 5 |
 | Era | A cutoff date and a mode | Recall restricted to the cutoff, plus labelled future news in growing mode | Memory software with date-cutoff recall | Phase 5 |
-| Photos | The synced photo folder and chat media | Photo items, tags with provenance, face groups (private bank) | Embedding model, AuraFace, taggers, OCR | After phase 3 |
+| Photos | The synced photo folder and chat media | Photo items, tags with provenance, face groups (private layer) | Embedding model, AuraFace, taggers, OCR | After phase 3 |
 | Forge | Normalised messages and memories | Training sets (supervised pairs, preference pairs, plain corpus) | Python, Unsloth | Phase 5 |
 | Eval | Held-out data and question sets | Scores per version, kept forever | All of the above | Phase 5, before the first training run |
 | Diary | The owner's note folder and the replica's own | Diary memories, weekly summaries, review notes, the replica's diary | File access to the vault | Phase 6 |
@@ -87,6 +99,10 @@ One incoming message passes through nine steps. Steps 2, 6 and 8 are fast decisi
 [Diagram: Runtime flow · one message, 9 steps, 2 loops (diagram not exported)]
 
 The owner's message is stored as her memory at step 2; everything the replica produces is stored at step 9 as replica output, never as hers. The same loop runs without an incoming message for overnight thinking and for era selves, with a date cutoff applied to every search.
+
+## Interface (decided 6 December 2026)
+
+The desktop program becomes one native window (pywebview over the existing local web server) with screens built in Svelte; one design-token file feeds every colour and size. The look is "NYA TV": screens are channels picked on a remote control, with the owner's cat-eared TV-head mascot, dark and light themes, a collapsible sidebar, and a plain vs "SUPER NYA" text switch in Settings (SUPER NYA by default). One review-queue component serves every "the program proposes, the owner approves" task (circles, merges, redaction). The replica's chat screen will animate the memories each reply recalls, which needs recall results with hop depth, parent link and layer per memory. The memory map uses Canvas 2D first, WebGL at scale, and a 3D view of thinking later. Issues #24 (shell) and #25 (review queue) are the first steps.
 
 ## Data contracts
 
@@ -106,7 +122,7 @@ Modules exchange data only through the formats below, all in open, documented fo
 | media | list of file hashes | Pointers to attachments |
 | redaction_version | text | Which redaction rules produced the row |
 
-A private copy with real names lives only beside the private bank.
+A private copy with real names lives only in the locked private layer (D-50).
 
 ### Action event table (Future)
 
@@ -144,7 +160,7 @@ The replica needs two additions on top of the stock search: multi-step recall wi
 
 ## Model serving
 
-One model server (llama.cpp) runs on the computer and every component calls it, so no model is loaded twice.
+One model server runs on the computer (Glyd by default since D-48: a lossless-compressed inference engine with an OpenAI-compatible interface; llama.cpp remains the fallback) and every component calls it, so no model is loaded twice.
 
 | Model | Placement | Notes |
 | --- | --- | --- |
@@ -176,6 +192,8 @@ Every change is made on a branch and merged through a pull request that the owne
 
 ## Milestones and acceptance criteria
 
+**Build milestones (since 6 December).** Work is organised as six milestones, each a walking-skeleton step tracked on GitHub: M1 walking skeleton (chat export, fresh bank, the agent framework recalls, the replica answers on Telegram; done when ten test questions are answered from her memories; code done, her real-data run pending), M2 first score (eval plugin, skeleton vs generic persona), M3 companion (daily interview, WhatsApp, redaction, map on a real old bank plus map polish), M4 memory at scale (checkers, bank merge, storage engine), M5 thinking replica (thought loop, mood, era cutoff, nightly routine), M6 voice (training-data forge, overnight voice adapter). The storage-engine milestones below run as a parallel track.
+
 A milestone counts as done only when its criteria are met by measurement. Targets marked Proposed will be fixed once the baseline numbers exist.
 
 | Milestone | Done when |
@@ -185,13 +203,6 @@ A milestone counts as done only when its criteria are met by measurement. Target
 | Storage engine, correct | The memory software's test suites pass with the storage engine in place |
 | Storage engine, indexed | Retrieval benchmarks (BEIR, LoCoMo) within 1% of the baseline; faster than the stock database from 100k memories up |
 | Storage engine, safe | No acknowledged write lost and no half-visible index across thousands of random crash runs |
-
-| Milestone Done when Storage engine, scaled Slowest-1% search time grows no faster than about the square root of bank size, up to the disk budget Embedding choice One model wins on the owner's three-language text and photo questions; locked Ingest Every platform parses with zero unexplained failures; Proposed: at least 99% of planted names removed from synthetic chats Bank merge Originals untouched; Proposed: at least 98% of merges correct on a sample of 200 the owner checks Companion Daily interview runs for two weeks; answers are retained with the right fields; the replica's own replies never appear as her memories Thinking replica Beats a plain search-and-answer baseline and a generic persona on the evals; the judge test moves toward 50% Voice A trained adapter improves style distance and the judge test over the untrained model without lowering the fact check |
-| --- |
-|  |
-
-| Milestone | Done when |
-| --- | --- |
 | Storage engine, scaled | Slowest-1% search time grows no faster than about the square root of bank size, up to the disk budget |
 | Embedding choice | One model wins on the owner's three-language text and photo questions; locked |
 | Ingest | Every platform parses with zero unexplained failures; Proposed: at least 99% of planted names removed from synthetic chats |
