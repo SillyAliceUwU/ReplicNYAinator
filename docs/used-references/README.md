@@ -7,7 +7,7 @@ is for and where it is used (R-n in `docs/orbit/CLONE.md`, D-n in `docs/orbit/DE
 
 Status: **used** = part of the design · **candidate** = to compare or try · **background** = explains an idea.
 
-_Last updated 2026-12-05 18:25 by Clone making (photo planning)._
+_Last updated 2026-12-06 03:20 by LocalLake (Glyd is now an inference engine)._
 
 ## Memory systems and retrieval
 | Source | What it is | Used for | Status |
@@ -25,6 +25,8 @@ _Last updated 2026-12-05 18:25 by Clone making (photo planning)._
 | Self-RAG ([arXiv 2310.11511](https://arxiv.org/abs/2310.11511)) | Model decides when to retrieve and critiques its own retrievals | Thinking gate (D-19) | background |
 | [Memory security papers](https://github.com/MemTensor/agent-memory-security-papers) (EMNLP 2026 survey list) | Memory poisoning and leaks in agent memory | Leak guard, poison check in the retain gate | used |
 | LoCoMo, LongMemEval, PersonaMem-v2 | Long-memory and persona benchmarks | Eval question sets (R-24) | candidate |
+| [AMB, Agent Memory Benchmark](https://github.com/vectorize-io/agent-memory-benchmark) | Hindsight's benchmark runner: datasets, answer model and judge (Gemini), scoring | Phase 0 quality baseline (R-24), `bench/phase0/run_quality.sh` | used |
+| [PrecisionMemBench](https://github.com/tenurehq/precisionmembench) | Checks exactly which memories recall must and must not return; no judge needed | Phase 0 quality baseline (R-24) | used |
 
 ## Thinking, budgets and association
 | Source | What it is | Used for | Status |
@@ -105,7 +107,7 @@ _Last updated 2026-12-05 18:25 by Clone making (photo planning)._
 | Source | What it is | Used for | Status |
 | --- | --- | --- | --- |
 | GLiNER-PII | Local named-entity model for personal data (English) | Redaction; Russian and Hebrew models still to pick | used |
-| [Glyd](https://github.com/surya-koritala/Glyd) | Lossless file and record compressor | Raw archive and backups | candidate |
+| [Glyd](https://github.com/surya-koritala/Glyd) | Rust LLM inference engine with lossless (and lossy) weight compression, MoE experts in RAM/NVMe, OpenAI-compatible server with GPU-constrained JSON; also still ships a lossless file and record compressor | Model race entry: Qwen4 on Glyd for Hindsight extraction (Alice, 2026-12-06); raw archive and backups | candidate |
 
 ## From the harness plan (chat sources, training, models)
 | Source | What it is | Used for | Status |
