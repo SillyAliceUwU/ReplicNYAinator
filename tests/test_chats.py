@@ -247,3 +247,29 @@ def test_ui_api_needs_token_and_local_host(tmp_path):
             assert b"tok" in r.read()
     finally:
         server.shutdown()
+
+
+def test_circle_ideas(store, tmp_path):
+    from replicnyainator.plugins.chats.circles import apply, suggest
+
+    _import(store, tmp_path)
+    ideas = {i["circle"]: i for i in suggest(store)}
+    mom = q(store, "SELECT contact_id FROM identities WHERE platform_uid='telegram:user2002'")[0][0]
+    assert [m["contact_id"] for m in ideas["family"]["members"]] == [mom]
+    assert "relatives" in ideas["family"]["variants"]
+    assert ideas["Fake Group A"]["kind"] == "group" and len(ideas["Fake Group A"]["members"]) >= 2
+    assert ideas["group people"]["members"]  # people seen only in groups
+    assert all(i["circle"] != "clone" for i in ideas.values())
+    # Approve family under another name, skip one group member: neither comes back.
+    apply(store, "relatives", [mom], [], skip_as="family")
+    group = ideas["Fake Group A"]
+    first, rest = group["members"][0]["contact_id"], [m["contact_id"] for m in group["members"][1:]]
+    apply(store, "school", rest, [first], skip_as="Fake Group A")
+    again = {i["circle"]: i for i in suggest(store)}
+    assert q(store, "SELECT circle FROM circles WHERE contact_id=?", mom) == [("relatives",)]
+    assert "Fake Group A" not in again
+    assert "family" not in again  # approved under another name counts as answered
+    # "Never suggest" for a whole idea.
+    friends = [m["contact_id"] for m in again["friends"]["members"]]
+    apply(store, "friends", [], friends)
+    assert "friends" not in {i["circle"] for i in suggest(store)}
