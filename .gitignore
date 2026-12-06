@@ -13,3 +13,7 @@ inbox/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+# PyInstaller output
+build/
+dist/
+*.spec

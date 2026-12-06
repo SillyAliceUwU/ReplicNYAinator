@@ -1,0 +1,56 @@
+# Builds ReplicNYAinator.exe (the local UI as one double-click program) and puts it
+# on the "ui-latest" release. Temporary: drop this once the UI ships inside the
+# main harness program.
+name: Windows UI executable
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "packaging/**", "pyproject.toml", ".github/workflows/windows-exe.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-exe
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[mindmap,export,dev]" pyinstaller
+      - name: Tests (synthetic data only)
+        run: python -m pytest -q
+      - name: Build the .exe
+        run: >
+          pyinstaller --onefile --name ReplicNYAinator
+          --collect-all replicnyainator --collect-submodules sklearn
+          --noconfirm packaging/launcher.py
+      - name: Check the .exe starts
+        run: dist\ReplicNYAinator.exe --selftest
+      - name: Publish to the ui-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          notes="Built from ${GITHUB_SHA::7}. Download ReplicNYAinator.exe, put it in your ReplicNYAinator folder and double-click it."
+          if gh release view ui-latest >/dev/null 2>&1; then
+            gh release upload ui-latest dist/ReplicNYAinator.exe --clobber
+            gh release edit ui-latest --notes "$notes"
+          else
+            gh release create ui-latest dist/ReplicNYAinator.exe --title "ReplicNYAinator UI (latest)" --notes "$notes" --prerelease
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReplicNYAinator-exe
+          path: dist/ReplicNYAinator.exe
+          retention-days: 7
