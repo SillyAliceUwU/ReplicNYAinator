@@ -58,6 +58,12 @@ def api_get(store: ChatStore, path: str):
             " ELSE (SELECT r.final_id FROM identities i JOIN contact_resolved r ON r.contact_id=i.contact_id"
             "       WHERE i.platform_uid=c.peer_uid) END AS peer_contact"
             " FROM conversations c LEFT JOIN messages m USING(conv_id) GROUP BY c.conv_id ORDER BY yours DESC")
+    if path == "/api/topics/status":
+        from .topics import MODEL_KEY, cached_topics
+
+        c = cached_topics(store)
+        return {"done": bool(c), "stale": bool(c and c["stale"]), "method": (c or {}).get("method"),
+                "groups": len((c or {}).get("ideas", [])), "model_url": store.get_meta(MODEL_KEY) or ""}
     if path == "/api/circle-ideas":
         from .circles import suggest
 
@@ -108,6 +114,19 @@ def api_post(store: ChatStore, path: str, body: dict):
         return {"kept": store.merge(body["keep"], body["other"])}
     if path == "/api/pick-folder":
         return {"path": _pick_folder()}
+    if path == "/api/topics/find":
+        from .topics import MODEL_KEY, find_topics
+
+        url = (body.get("model_url") or "").strip() or None
+        if url and not url.startswith(("http://", "https://")):
+            raise ValueError("The local model address starts with http://, e.g. http://127.0.0.1:8080")
+        store.set_meta(MODEL_KEY, url or "")
+        try:
+            return find_topics(store, url)
+        except ImportError as e:
+            raise ValueError('Topic circles need the mindmap extras: uv pip install -e ".[mindmap]"') from e
+        except OSError as e:
+            raise ValueError(f"Couldn't reach the local model at {url}: {e}") from e
     if path == "/api/circle-ideas/apply":
         from .circles import apply
 

@@ -52,6 +52,7 @@ def main(exe: str) -> int:
         assert (home / "data" / "chats.sqlite").is_file(), "store not next to the .exe"
         assert json.loads(call("/api/check-path", {"path": str(home / "fake-export")}, token))["ok"]
         assert json.loads(call("/api/circle-ideas", token=token)), "no circle ideas"
+        assert json.loads(call("/api/topics/find", {}, token))["groups"] >= 1, "no topic circles"
         assert json.loads(call("/api/mode", {"demo": True}, token))["demo"]
         assert json.loads(call("/api/stats", token=token))["messages_by_clone"] > 0
         assert not json.loads(call("/api/mode", {"demo": False}, token))["demo"]

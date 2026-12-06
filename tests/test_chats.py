@@ -238,6 +238,11 @@ def test_ui_api_needs_token_and_local_host(tmp_path):
         people = call("/api/contacts")[1]
         assert any(p["circles"] == ["family"] for p in people)
         assert call("/api/import", {"path": str(tmp_path / "nope")})[0] == 400
+        assert call("/api/topics/status")[1]["done"] is False
+        assert call("/api/topics/find", {"model_url": "ftp://x"})[0] == 400
+        if __import__("importlib").util.find_spec("sklearn"):
+            assert call("/api/topics/find", {})[1]["groups"] >= 1
+            assert call("/api/topics/status")[1]["done"] is True
         assert call("/api/check-path", {"path": str(tmp_path / "export")})[1]["ok"]
         assert not call("/api/check-path", {"path": str(tmp_path / "nope")})[1]["ok"]
         assert call("/api/mode", {"demo": True})[1]["demo"]
@@ -273,3 +278,73 @@ def test_circle_ideas(store, tmp_path):
     friends = [m["contact_id"] for m in again["friends"]["members"]]
     apply(store, "friends", [], friends)
     assert "friends" not in {i["circle"] for i in suggest(store)}
+
+
+def _gaming_and_uni(store):
+    ids = dict(q(store, "SELECT platform_uid, contact_id FROM identities"))
+    gaming = {ids["telegram:user2000"], ids["telegram:user2001"], ids["telegram:user2010"]}
+    uni_only = {ids[f"telegram:user{u}"] for u in range(2004, 2010) if f"telegram:user{u}" in ids}
+    return gaming, uni_only
+
+
+def test_topic_circles_built_in(store, tmp_path):
+    pytest.importorskip("sklearn")
+    from replicnyainator.plugins.chats.circles import suggest
+    from replicnyainator.plugins.chats.topics import find_topics, person_documents
+
+    _import(store, tmp_path)
+    docs = person_documents(store)
+    assert all(k.startswith("PERSON_") for k in docs)  # no alice, clone or bots
+    res = find_topics(store)
+    assert res["groups"] >= 2 and res["method"] == "built in"
+    topics = [i for i in suggest(store) if i["kind"] == "topic"]
+    gaming, uni_only = _gaming_and_uni(store)
+    gaming_idea = next(i for i in topics if gaming & {m["contact_id"] for m in i["members"]})
+    members = {m["contact_id"] for m in gaming_idea["members"]}
+    assert gaming <= members and not (members & uni_only)
+    assert any(w in gaming_idea["reason"] for w in ("raid", "loot", "ranked", "lobby", "steam", "speedrun"))
+
+
+def test_topic_circles_with_local_model(store, tmp_path):
+    pytest.importorskip("sklearn")
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from replicnyainator.plugins.chats.topics import cached_topics, find_topics
+
+    gaming_words = ("raid", "loot", "ranked", "lobby", "steam", "speedrun", "minecraft", "boss", "server", "patch")
+    seen_prompts = []
+
+    class Fake(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if self.path == "/v1/embeddings":
+                vec = lambda t: [sum(t.count(w) for w in gaming_words) + 0.1, t.count("exam") + t.count("lecture") + 0.1, 0.1]  # noqa: E731
+                out = {"data": [{"embedding": vec(t)} for t in body["input"]]}
+            else:
+                seen_prompts.append(body["messages"][0]["content"])
+                out = {"choices": [{"message": {"content": "<think>hm</think>gaming friends, raid squad, gamers"}}]}
+            data = json.dumps(out).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(data)
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        _import(store, tmp_path)
+        res = find_topics(store, f"http://127.0.0.1:{srv.server_address[1]}")
+        assert res["method"] == "local model" and res["groups"] >= 1
+        ideas = cached_topics(store)["ideas"]
+        assert ideas[0]["circle"] == "gaming friends" and "raid squad" in ideas[0]["variants"]
+        # The naming call only ever sees keywords, never whole messages.
+        assert seen_prompts and all("Fake" not in p and len(p) < 600 for p in seen_prompts)
+        assert not cached_topics(store)["stale"]
+        _import(store, tmp_path, extend_export(make_export()), name="later")
+        assert cached_topics(store)["stale"]
+    finally:
+        srv.shutdown()

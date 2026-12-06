@@ -156,6 +156,16 @@ def suggest(store: ChatStore) -> list[dict]:
         circle = _norm(titles.get(g, g))[:40] or g
         add(circle, "group", f"Everyone who spoke in this group ({her_in.get(g, 0)} of your messages there)",
             [member(cid, circle, "spoke in this group") for cid in by_group[g]])
+    # Topic circles, if they were computed (see topics.py).
+    from .topics import cached_topics
+
+    cached = cached_topics(store)
+    for t in (cached or {}).get("ideas", []):
+        members = [member(cid, t["circle"], "talks about this with you") for cid in t["member_ids"] if cid in sig]
+        members = [m for m in members if m]
+        if members:  # topic ideas go first: they say the most about people
+            ideas.insert(sum(1 for i in ideas if i["kind"] == "topic"), {"circle": t["circle"], "kind": "topic", "reason": t["reason"],
+                          "variants": t["variants"], "members": members})
     return ideas
 
 
