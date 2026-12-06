@@ -50,8 +50,15 @@ def main(argv: list[str] | None = None) -> int:
     os.chdir(home_dir())
     from .plugins.chats.ui import serve
 
+    if os.name == "nt":
+        os.system("title ReplicNYAinator nya~")
+    print(r"""
+     /\_/\     ReplicNYAinator
+    ( o.o )    your clone's memory den
+     > ^ <     nya~
+""", flush=True)
     print(f"Working folder: {Path.cwd()}", flush=True)
-    print("Close this window to stop.", flush=True)
+    print("Your browser opens by itself. Close this window to stop. =^.^=", flush=True)
     serve(Path("data/chats.sqlite"), args.port, not args.no_browser)
     return 0
 

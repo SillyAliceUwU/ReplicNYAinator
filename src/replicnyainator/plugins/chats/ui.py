@@ -104,7 +104,27 @@ def api_post(store: ChatStore, path: str, body: dict):
         return {"kept": store.merge(body["keep"], body["other"])}
     if path == "/api/pick-folder":
         return {"path": _pick_folder()}
+    if path == "/api/check-path":
+        return check_path(body.get("path", ""))
     raise KeyError(path)
+
+
+def check_path(raw: str) -> dict:
+    """Is this a Telegram JSON export? Says what was found, never what is inside."""
+    raw = (raw or "").strip().strip('"')
+    if not raw:
+        return {"ok": False, "say": ""}
+    p = Path(raw)
+    if not p.exists():
+        return {"ok": False, "say": "That folder doesn't exist (yet?)."}
+    if p.is_dir() and not (p / "result.json").is_file():
+        if any(p.glob("*.html")):
+            return {"ok": False, "say": "This export is HTML. Export again with format 'Machine-readable JSON'."}
+        return {"ok": False, "say": "No result.json in this folder. Pick the DataExport_... folder Telegram made."}
+    f = p / "result.json" if p.is_dir() else p
+    if f.name != "result.json":
+        return {"ok": False, "say": "Pick the export folder (the one with result.json in it)."}
+    return {"ok": True, "say": f"Found result.json ({f.stat().st_size / 1e6:.1f} MB). Ready!"}
 
 
 def _pick_folder() -> str | None:
@@ -126,6 +146,31 @@ def _pick_folder() -> str | None:
 def make_handler(db: Path, token: str, port: int):
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     lock = threading.Lock()
+    state = {"db": Path(db), "real_db": Path(db), "demo": None}
+
+    def set_demo(on: bool) -> dict:
+        """Switch to a throwaway store filled from a fake export, or back to the real one."""
+        if on and state["demo"] is None:
+            import tempfile
+
+            from .synthetic import write_export
+
+            tmp = Path(tempfile.mkdtemp(prefix="replic-demo-"))
+            write_export(tmp / "fake-export")
+            store = ChatStore(tmp / "chats.sqlite")
+            try:
+                import_telegram(store, tmp / "fake-export", Rules())
+                store.mark_bot("Fake Bot", "clone")
+            finally:
+                store.close()
+            state["demo"], state["db"] = tmp, tmp / "chats.sqlite"
+        elif not on:
+            state["demo"], state["db"] = None, state["real_db"]
+        return mode()
+
+    def mode() -> dict:
+        return {"demo": state["demo"] is not None, "store": str(state["db"].resolve()),
+                "fake_export": str(state["demo"] / "fake-export") if state["demo"] else None}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):  # keep the terminal quiet (no paths, no titles)
@@ -160,7 +205,7 @@ def make_handler(db: Path, token: str, port: int):
         def _run(self, fn):
             try:
                 with lock:
-                    store = ChatStore(db)
+                    store = ChatStore(state["db"])
                     try:
                         self._send(200, fn(store))
                     finally:
@@ -190,7 +235,9 @@ def make_handler(db: Path, token: str, port: int):
                     self._send(403, {"error": "bad token"})
                 return
             if self._guard(True):
-                if path.startswith("/api/mindmap/"):
+                if path == "/api/mode":
+                    self._run_plain(mode)
+                elif path.startswith("/api/mindmap/"):
                     self._run_plain(lambda: mindmap_api("GET", path))
                 else:
                     self._run(lambda s: api_get(s, path))
@@ -204,7 +251,10 @@ def make_handler(db: Path, token: str, port: int):
             except json.JSONDecodeError:
                 self._send(400, {"error": "bad json"})
                 return
-            if self.path.startswith("/api/mindmap/"):
+            if self.path == "/api/mode":
+                with lock:
+                    self._run_plain(lambda: set_demo(bool(body.get("demo"))))
+            elif self.path.startswith("/api/mindmap/"):
                 self._run_plain(lambda: mindmap_api("POST", self.path, body))
             else:
                 self._run(lambda s: api_post(s, self.path, body))
