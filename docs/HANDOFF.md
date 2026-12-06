@@ -17,6 +17,7 @@ file holds design and status only, never personal data.
 > and show a small demo per idea. Explain any technical term in plain words and give me a
 > glossary row for it (Term, Field, plain meaning, where it came up).
 
+For the deep version of everything below, read `docs/spec/` (the full project spec).
 Save sections 1, 2 and 3 of this file in the new account's project memory or project
 instructions so every new chat starts with them.
 
@@ -84,6 +85,7 @@ instructions so every new chat starts with them.
 | `SillyAliceUwU/ReplicNYAinator` (public) | Harness core + plugins, Python, `replic` CLI, local web UI, Windows exe |
 | `SillyAliceUwU/LocalLake` (private), `docs/orbit/` | Shared design between both projects: `CLONE.md` (Clone's requirements R-1..R-27, open items, parked ideas), `LAKE.md` (LocalLake's plan per requirement, Phase 0 benchmarks), `DECISIONS.md` (D-1..D-50, append-only, her words), `HANDOFF.md` (one section per project), `PROTOCOL.md` (sync pass) |
 | `docs/used-references/README.md` in both repos | All research sources (D-32). Currently differ between repos: re-sync |
+| `docs/spec/` (this repo) | The full 4-tab project spec (Overview, Implementation, Memory record, Research candidates), written for outside developers |
 | `docs/m1-setup.md` (this repo) | Steps from Telegram export to talking with the clone |
 | Her PC (Windows + WSL) | Hindsight, Hermes (paired with Telegram), llama.cpp, `data/chats.sqlite`, old banks (Windows `~\hindsight_backups\instances\hindsight` = July 2026 backup; more in WSL `~/.pg0/instances`, list unknown) |
 | Her fork of Hindsight | `Silly_hindsight` (needs a fork sync before LocalLake Phase 2) |
