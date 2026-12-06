@@ -15,4 +15,4 @@ term defined at first use, decisions in the Overview (full log with her words in
 
 Notes: the Overview is the doc's own Markdown export. Tabs 2 to 4 were converted from the
 doc's PDF export, so table layout was rebuilt; the text is complete. Diagrams (architecture,
-roadmap, runtime flow) could not be exported. Audited 6 Dec 2026 against every later decision: D-41..D-50, the single bank with `alice` / `clone` / `private` layers, Glyd, periods, milestones M1-M6, the new code and the interface are now in. Only this repo copy was updated; the old claude.ai doc still shows the 5 Dec text. Update the spec when big decisions change.
+roadmap, runtime flow) could not be exported. Audited 6 Dec 2026 against every later decision: D-41..D-50, the single bank with `alice` / `clone` / `private` layers, Glyd, periods, milestones M1-M6, the new code and the interface are now in. The claude.ai spec doc got the same updates on 6 Dec (her Overview edits kept). Update the spec when big decisions change.
