@@ -2,8 +2,7 @@
 
 Copy of the four-tab spec "Personal Digital Replica: Project Specification", written for a
 skeptical professional developer who doesn't know the project: formal, third person, every
-term defined at first use, decisions D-1..D-38 in the Overview (later ones in LocalLake
-`docs/orbit/DECISIONS.md` and `docs/HANDOFF.md`).
+term defined at first use, decisions in the Overview (full log with her words in LocalLake `docs/orbit/DECISIONS.md`).
 
 1. [Overview](1-overview.md): summary, terms, goals, architecture, memory model, data
    intake, behaviour, privacy, evaluation, hardware, roadmap, risks, decisions, references.
@@ -16,5 +15,4 @@ term defined at first use, decisions D-1..D-38 in the Overview (later ones in Lo
 
 Notes: the Overview is the doc's own Markdown export. Tabs 2 to 4 were converted from the
 doc's PDF export, so table layout was rebuilt; the text is complete. Diagrams (architecture,
-roadmap, runtime flow) could not be exported. Status is as of 5 Dec 2026; newer state
-(D-39..D-50, M1 progress) is in `docs/HANDOFF.md`. Update the spec when big decisions change.
+roadmap, runtime flow) could not be exported. Audited 6 Dec 2026 against every later decision: D-41..D-50, the single bank with `alice` / `clone` / `private` layers, Glyd, periods, milestones M1-M6, the new code and the interface are now in. Only this repo copy was updated; the old claude.ai doc still shows the 5 Dec text. Update the spec when big decisions change.

@@ -91,7 +91,7 @@ Messages from the owner reach the replica core through the agent framework; the 
 | Replica core and plugins | The project's own code (repository ReplicNYAinator). A core program with a small plugin interface; each feature is a plugin that can later move to its own repository. Talks to the agent framework through an adapter, so plugins are not tied to that framework. | Thinking loop, mood, checkers, nightly routine, era selves, data parsers and redaction, voice training, evaluation, the memory map | Skeleton and first plugin (memory map) under review |
 | Memory software | Hindsight, an open-source (MIT-licensed) memory system for AI agents, run locally, plus the owner's own fork (modified copy) of it. | Turning text into memories: extracting facts, entities, dates and causes; merging; later the mind-area tables | Stock version in use with older banks; fork created, changes planned |
 | Storage engine | LocalLake, a separate project: a store on the local disk that replaces Hindsight's default database. Modelled on the published design of Memlake, Hindsight's commercial large-scale store, and built on the open-source LanceDB database. | How memories sit on disk and come back fast; indexes; bank separation; scaling to one billion memories | Design written; benchmarks are the first step |
-| Language model | Qwen4 35B-A3B, an open-weight model run with llama.cpp. It is a "mixture of experts": 35 billion parameters in total, about 3 billion used per word, so most of it can sit in ordinary memory while the graphics card does the fast part. | General reasoning and writing | In use; replaceable |
+| Language model | Qwen4 35B-A3B, an open-weight model run with Glyd, a lossless-compressed inference engine (D-48; llama.cpp as fallback). It is a "mixture of experts": 35 billion parameters in total, about 3 billion used per word, so most of it can sit in ordinary memory while the graphics card does the fast part. | General reasoning and writing | In use; replaceable |
 | Decision models | Small scoring models (4 to 9 billion parameters) that answer fixed questions without writing text. | Every fast check: duplicates, contradictions, causes, privacy routing, leak guard, "think more?" | Selected by design; not yet trained |
 | Voice adapters | LoRA files trained on the owner's own messages, one per era if needed, swapped per request on the same base model. | How the replica writes | Planned |
 
@@ -107,10 +107,15 @@ Memory is the system's central and most durable asset. The rules below are decid
 
 | Bank | Holds | Readable by | Used for training | Status |
 | --- | --- | --- | --- | --- |
-| Main bank | Every memory of the owner, with other people replaced by pseudonyms. The single source of truth. | The replica, in every mode | Yes, the owner's own words only | Decided |
-| Private bank | Full diary detail and private details from personal chats, with real names; everything said in private mode. Separately encrypted with its own key. | Only the owner, through a dedicated private messaging bot | Never | Decided |
+*Updated 6 December 2026 (D-47, D-50): there is one bank with layers, not separate banks, because separate banks would wall off links between memories.*
 
-A memory in the main bank may carry a pointer to its fuller version in the private bank. The pointer resolves only in private mode, so in any other context the replica simply lacks the detail and cannot leak it. Nothing else crosses between banks. Each future user gets a fully separate set of banks: no shared entities, links or learned settings.
+| Layer of the main bank | Holds | Readable by | Used for training | Status |
+| --- | --- | --- | --- | --- |
+| `alice` | Every memory of the owner, with other people replaced by pseudonyms. The single source of truth. | The replica, in every mode | Yes, the owner's own words only | Decided |
+| `clone` | The replica's own thoughts, replies and growing-era notes. Detachable: can be hidden, exported or deleted without touching her memories. | The replica, when a search includes the layer | Never as her words | Decided (D-47) |
+| `private` | Full diary detail and private details from personal chats, with real names; everything said in private mode. Rows encrypted with their own key. | Only the owner, through a dedicated private messaging bot and a private process | Never | Decided (D-50) |
+
+Links cross freely between layers. A memory in the `alice` layer may link to its fuller version in the `private` layer; everyday recall can pass through a private memory along links without reading it, and the text resolves only in private mode, so in any other context the replica lacks the detail and cannot leak it. Era selves are date-cutoff views of the same bank (D-9), and a period that differs from the owner's current self gets a timeline label whose weight is learned per context (D-49). Each future user gets a fully separate set of banks: no shared entities, links or learned settings.
 
 ### Rules that hold for every memory
 
@@ -182,7 +187,7 @@ The pipeline normalises every source into one table (source, time, speaker, conv
 
 ### Diary
 
-A diary agent reads the owner's note collection. Full entries go to the private bank; pseudonymised first-person memories go to the main bank. It tags and links entries, writes weekly summaries, asks the day's interview question, and proposes changes in a review note rather than editing directly. The replica keeps a **separate diary of its own** and never writes into hers.
+A diary agent reads the owner's note collection. Full entries go to the private layer; pseudonymised first-person memories go to the main bank. It tags and links entries, writes weekly summaries, asks the day's interview question, and proposes changes in a review note rather than editing directly. The replica keeps a **separate diary of its own** and never writes into hers.
 
 ### Photos, audio and video
 
@@ -227,7 +232,7 @@ A reply is produced by one or more iterations. Each iteration takes a cue (the i
 
 ### Mood and mental state
 
-A small set of numbers is carried through each conversation: core affect on three axes, a set of 27 named emotions, and cognitive and energy measures such as focus, fatigue and social openness, together with text markers from language research. Around 48 one-byte values per message keep this compact: ten million messages take about half a gigabyte. Mood is moved by what is said, by the replica's own thoughts, and by emotional memories that surface; it then biases recall and the thinking budget. Because these influences feed each other, every loop is damped, and the damping itself is learned from how quickly the owner usually pulls out of a spiral, so the replica neither escapes faster nor slower than she does. This layer models patterns for imitation; it is not a diagnostic tool, and any sensitive personal detail it touches is held only in the private bank.
+A small set of numbers is carried through each conversation: core affect on three axes, a set of 27 named emotions, and cognitive and energy measures such as focus, fatigue and social openness, together with text markers from language research. Around 48 one-byte values per message keep this compact: ten million messages take about half a gigabyte. Mood is moved by what is said, by the replica's own thoughts, and by emotional memories that surface; it then biases recall and the thinking budget. Because these influences feed each other, every loop is damped, and the damping itself is learned from how quickly the owner usually pulls out of a spiral, so the replica neither escapes faster nor slower than she does. This layer models patterns for imitation; it is not a diagnostic tool, and any sensitive personal detail it touches is held only in the private layer.
 
 ### Era selves
 
@@ -263,7 +268,7 @@ Further exercises offered the same way (Proposed, D-41):
 
 ### Checkers and decision models
 
-Many small judgements must be made millions of times: is this a duplicate, do these two memories contradict each other, did A cause B, which of two same-named people is meant, does this message hold someone else's private detail, would this reply reveal something from the private bank, is this thought enough. Each is a question with a fixed set of answers, so it goes to a **cascade**:
+Many small judgements must be made millions of times: is this a duplicate, do these two memories contradict each other, did A cause B, which of two same-named people is meant, does this message hold someone else's private detail, would this reply reveal something from the private layer, is this thought enough. Each is a question with a fixed set of answers, so it goes to a **cascade**:
 
 1. Fast statistical models (gradient-boosted decision trees) on numeric features such as time gap and shared entities, on the processor, at millions of cases per second. Clear cases are settled here.
 2. A fine-tuned decision model (Kev-4B or JEV-9B class) on the unclear remainder, on the graphics card, producing a probability per answer without writing text.
@@ -304,7 +309,7 @@ The memory bank is the most sensitive file the project will create, and most of 
 ### Data stays on the owner's computer
 
 - All processing, training and inference run locally. Nothing is sent to an outside AI service.
-- Banks are encrypted at rest; the private bank has its own separate key.
+- Banks are encrypted at rest; the private layer has its own separate key.
 - Real data folders (exports, maps, banks) are excluded from version control, so they cannot be pushed to a code repository by mistake.
 
 ### The development assistant never sees personal data
@@ -313,22 +318,22 @@ The AI assistant used to write the software works only with code, settings, logs
 
 ### Other people
 
-- Other people appear in the main bank only as pseudonyms. Their real names and private details live only in the private bank.
+- Other people appear in the main bank only as pseudonyms. Their real names and private details live only in the private layer.
 - Their words are context, never training targets, and the replica never repeats to anyone what was told in private.
-- Screenshots of other people's messages: any text in them is read only into the private bank.
-- Photos the privacy checker classes as intimate, medical or about other people's private lives go to the private bank only.
+- Screenshots of other people's messages: any text in them is read only into the private layer.
+- Photos the privacy checker classes as intimate, medical or about other people's private lives go to the private layer only.
 
 ### Faces
 
-Face data is the most identifying data in the system. Face fingerprints and face groups are stored only in the private bank, the owner's own included. Faces are grouped into unnamed clusters, erring towards splitting. A cluster is linked to a real person only when the owner confirms it, choosing the exact identity; merge suggestions are shown to her, never applied automatically. Only after confirmation does the photo in the main bank receive a pseudonymous person link, never a face fingerprint. Exact photo locations are proposed to be kept in the private bank only, with the main bank holding the named place and city.
+Face data is the most identifying data in the system. Face fingerprints and face groups are stored only in the private layer, the owner's own included. Faces are grouped into unnamed clusters, erring towards splitting. A cluster is linked to a real person only when the owner confirms it, choosing the exact identity; merge suggestions are shown to her, never applied automatically. Only after confirmation does the photo in the main bank receive a pseudonymous person link, never a face fingerprint. Exact photo locations are proposed to be kept in the private layer only, with the main bank holding the named place and city.
 
 ### Private mode
 
-A second messaging bot that answers only the owner's account is the only way into the private bank, and every message there is kept. One limitation is recorded: this messaging app's end-to-end encrypted chats do not work with bots, so these messages pass through its servers like ordinary chats. Signal or a self-hosted Matrix server are the stated alternatives if that becomes unacceptable.
+A second messaging bot that answers only the owner's account is the only way into the private layer, and every message there is kept. One limitation is recorded: this messaging app's end-to-end encrypted chats do not work with bots, so these messages pass through its servers like ordinary chats. Signal or a self-hosted Matrix server are the stated alternatives if that becomes unacceptable.
 
 ### Guards inside the replica
 
-- **Leak guard:** before every reply, a decision-model check asks whether the reply would reveal anything from the private bank.
+- **Leak guard:** before every reply, a decision-model check asks whether the reply would reveal anything from the private layer.
 - **Privacy router:** on intake, a check asks whether a message holds someone else's private detail and routes it accordingly.
 - **Poisoning check (before any contact with anyone but the owner):** published research shows that crafted input can plant false memories in agent memory, so the intake gate checks for it.
 
@@ -401,7 +406,7 @@ Everything runs on one desktop computer. The design is shaped around its limits:
 | Layer | Choice | Notes |
 | --- | --- | --- |
 | Agent framework | Hermes Agent | Telegram first; skills, scheduled jobs, plugins |
-| Main model | Qwen4 35B-A3B via llama.cpp | Experts in system memory, attention on the graphics card. Replaceable; a faster "Flash" variant is awaited |
+| Main model | Qwen4 35B-A3B via Glyd (D-48), llama.cpp as fallback | Experts in system memory, attention on the graphics card. Replaceable; a faster "Flash" variant is awaited |
 | Voice | LoRA adapters swapped per request | No extra model in memory |
 | Memory | Hindsight and its fork | Uses the same local model server for extraction |
 | Storage | LocalLake on LanceDB | Replaces the default Postgres store |
@@ -417,7 +422,7 @@ Everything runs on one desktop computer. The design is shaped around its limits:
 
 ## Roadmap
 
-The project is in phase 2 of 7: the memory map prototype is written and awaiting the owner's run on a real memory bank. Memory comes before voice, because a replica that sounds like the owner but knows nothing about her has little value; no phase starts until the gate before it is met.
+*Updated 6 December 2026:* the build now runs as six milestones on GitHub (M1 walking skeleton, M2 first score, M3 companion, M4 memory at scale, M5 thinking replica, M6 voice; see the Implementation tab); the storage engine is a parallel track. M1 code is done (chat ingest, bank loader, agent-framework setup); the owner's real-data run and ten-question check are pending. The phase view below is the original 5 December plan. Memory comes before voice, because a replica that sounds like the owner but knows nothing about her has little value; no phase starts until the gate before it is met.
 
 [Diagram not exported: Roadmap · 7 phases, 6 gates]
 
@@ -435,8 +440,8 @@ The design is broad and ambitious for a one-person project. The table lists the 
 | Errors kept forever | The no-forgetting rule also keeps wrong memories. | Wrong or outdated facts get end dates and corrections rather than deletion; search re-reads the source when memories conflict. |
 | Hardware limits | 16 GB of graphics memory may not fit training of the main model; a billion memories need about 4.5 TB. | Train on a smaller sibling if needed; one billion is a ceiling, current tests stop at about 60 million. |
 | Limits of imitation | Research shows digital twins flatten variety and daily dynamics and tend toward stereotype. | Explicit checks for each known failure; scores read against the owner's own consistency. |
-| Third-party privacy | Chats and photos contain other people who did not consent. | Pseudonyms, separate private bank, faces only on confirmation, no training on others' words, local processing only, leak guard. |
-| Security of the store | A copy of the bank would be highly sensitive. | Encryption at rest, separate key for the private bank, no cloud, real data excluded from code repositories. |
+| Third-party privacy | Chats and photos contain other people who did not consent. | Pseudonyms, locked private layer, faces only on confirmation, no training on others' words, local processing only, leak guard. |
+| Security of the store | A copy of the bank would be highly sensitive. | Encryption at rest, separate key for the private layer, no cloud, real data excluded from code repositories. |
 | Psychological effects | A convincing replica of oneself may be unsettling or influential. | Influence is logged; reflective use is opt-in and gentle; the replica is labelled as an AI everywhere. |
 | Platform rules | Some export tools and bots conflict with platform terms. | Prefer official data exports; bots follow each platform's disclosure rules. |
 | Model churn | Models are replaced every few months. | Memory and voice are model-independent; the dataset pipeline is re-runnable on a new base model. |
@@ -458,16 +463,24 @@ The design is broad and ambitious for a one-person project. The table lists the 
 
 ### Decisions in force
 
-All decisions below were made by the owner and recorded in the project's append-only decision log (numbers D-1 to D-37, December 2026). Superseded entries are omitted; the latest are listed first.
+All decisions below were made by the owner and recorded in the project's append-only decision log (numbers D-1 to D-50, December 2026). Superseded entries are omitted; the latest are listed first.
 
 | Ref | Decision |
 | --- | --- |
+| D-50 | Private memories are a locked `private` layer inside the owner's bank (replacing the locked private layer of D-14/D-16, content unchanged): own encryption key, readable only in private mode; links cross freely and everyday recall can pass through a private memory without reading it. |
+| D-49 | A period that differs from the owner's current self gets a timeline label; its weight for the present self is learned per context, and it keeps shaping the present through causal links and carried-over traits; nothing is moved or forgotten. |
+| D-48 | Glyd (lossless-compressed inference engine, mixture-of-experts weights in system memory, OpenAI-compatible server) is the primary local inference engine; models are still picked by benchmark. |
+| D-45 | Test questions and memories may involve other people, as long as they stay pseudonymised and no one is disclosed directly. |
+| D-44 | The AI development assistant may work with the owner's own memories (benchmarks, quality questions, debugging); other people's personal data is never shown, quoted or sent to it, only counts. Refines D-23. |
+| D-43 | Chats with bots are imported; bots marked as the owner's replicas speak as the replica, never as her, and her replies to them feed the training-data forge. |
+| D-42 | Chat import never imports channels and skips any chat the owner never wrote in. |
+| D-41 | Elicitation exercises (why-chains, free association, sentence completion, dilemmas and more) offered in the daily survey or as optional buttons; her engagement is analysed as behaviour. |
 | D-47 | The replica's own thoughts, replies and growing-era notes form a detachable layer inside the owner's bank (replacing D-46, a separate bank): links cross freely between layers, a search includes or excludes the layer by a filter, and the layer can be hidden, exported or deleted without touching her memories. |
 | D-40 | Speech style is tracked per specific person with consistent contact identifiers, plus circles of people as an additional layer, within reasonable scaling. |
 | D-39 | The reply context holds no predetermined tokens (no system prompt, skill list or chat template); only text that helps the model be the owner (clean-context replies). |
 | D-38 | Every candidate method and model from the research is part of the plan, each with a stated test; benchmarks pick the winners (see the Research candidates tab). |
 | D-37 | Own photo pipeline first, reading the phone's synchronised photo folder; other intakes (such as Immich) become later setup options. |
-| D-36 | Text in screenshots of other people's messages is read only into the private bank. |
+| D-36 | Text in screenshots of other people's messages is read only into the private layer. |
 | D-35 | Face grouping uses AuraFace v1 (open licence), not the more accurate but non-commercially licensed alternative. |
 | D-34 | The embedding model is whichever of two candidates scores better on the owner's own three-language questions. |
 | D-33 | Photos: one item per picture, copies merged, labels from many tools with source and confidence, faces linked to people only on confirmation. |
@@ -475,16 +488,16 @@ All decisions below were made by the owner and recorded in the project's append-
 | D-31 | The replica keeps its own diary, separate from the owner's; comparing the two is a test. |
 | D-30 | Thinking budget and search depth are learned, never fixed numbers. |
 | D-28 | Old memory banks are merged into a new bank; originals are left untouched. |
-| D-27 | Mood and mental state are modelled as widely as possible in compact form; damping mirrors the owner's own recovery from loops; sensitive detail only in the private bank. |
+| D-27 | Mood and mental state are modelled as widely as possible in compact form; damping mirrors the owner's own recovery from loops; sensitive detail only in the private layer. |
 | D-25 | The software will serve other people later: one standard onboarding template, per-person deviation, full separation between people. |
-| D-24 | A dedicated private bot is the only way into the private bank; its conversations are kept forever. |
+| D-24 | A dedicated private bot is the only way into the private layer; its conversations are kept forever. |
 | D-23 | The development assistant sees code, settings, logs and aggregate scores, never personal data. |
 | D-22 | A nightly correction routine, and a self-improvement agent with full rollback history. |
 | D-21 | Small decision models are the checker stage, taught mainly from the owner's corrections. |
 | D-20 | English, Russian and Hebrew are all supported throughout. |
 | D-18 | Era selves run in two modes, frozen and growing. |
 | D-17 | The replica has its own code repositories: a core plus plugins. |
-| D-16 | A private bank holds full diary detail and private details from personal chats. |
+| D-16 | Private store holds full diary detail and private details from personal chats (now the `private` layer, D-50). |
 | D-15 | Order of work: memory map first, then the merge of old banks, then the 3D thinking view. |
 | D-13 | People who share a name are always kept separate. |
 | D-12 | Nothing is ever forgotten; learned weights only steer search. |
