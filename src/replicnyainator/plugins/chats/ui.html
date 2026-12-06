@@ -181,7 +181,12 @@
         <h2 style="margin:0">✨ Circle ideas</h2>
         <button class="b main" id="ideasAll">✅ Approve every idea as shown</button>
       </div>
-      <p class="hint" style="margin:4px 0 12px">Guessed from your own chats on this PC: how much and how often you write to someone, family-looking names, and the groups you share. Pick a name, untick anyone who doesn't fit, approve. What you untick or skip won't be suggested again.</p>
+      <p class="hint" style="margin:4px 0 12px">Guessed from your own chats on this PC: how much and how often you write to someone, family-looking names, the groups you share, and (with 🔮) what you talk about. Pick a name, untick anyone who doesn't fit, approve. What you untick or skip won't be suggested again.</p>
+      <div class="row" style="margin-bottom:12px">
+        <button class="b" id="topicsBtn">🔮 Find topic circles</button>
+        <input type="text" id="modelUrl" placeholder="your local model, optional: http://127.0.0.1:8080" style="width:330px" title="A llama-server (or any OpenAI-compatible server) on this PC. With it, people are grouped by meaning and circles get nicer names. Without it, a built-in method groups by shared words.">
+        <span class="hint" id="topicsState" style="margin:0"></span>
+      </div>
       <div class="ideas" id="ideas"></div>
     </div>
     <div class="card">
@@ -406,9 +411,23 @@ async function loadBots() {
 let people = []; const ticked = []; const peopleSort = { i: 2, dir: -1, redraw: drawPeople };
 let ideas = [], hiddenIdeas = new Set();
 async function loadPeople() {
-  [people, ideas] = await Promise.all([api("/api/contacts"), api("/api/circle-ideas")]);
+  let st;
+  [people, ideas, st] = await Promise.all([api("/api/contacts"), api("/api/circle-ideas"), api("/api/topics/status")]);
+  if (!$("modelUrl").value) $("modelUrl").value = st.model_url || "";
+  $("topicsState").textContent = !st.done ? "Groups people by what your chats with them are about."
+    : `${st.groups} topic group(s) found (${st.method})` + (st.stale ? " · new messages since, run again for fresh ones" : "");
   ticked.length = 0; drawIdeas(); drawPeople();
 }
+$("topicsBtn").onclick = async () => {
+  const b = $("topicsBtn"), st = $("topicsState");
+  b.disabled = true; st.replaceChildren(document.createTextNode("nyaa~ reading the vibes of your chats ")); st.append(paws());
+  try {
+    const r = await api("/api/topics/find", { model_url: $("modelUrl").value });
+    await loadPeople();
+    $("topicsState").textContent = `${r.groups} topic group(s) from ${r.people_with_text} people in ${r.seconds}s (${r.method}) ${kao()}`;
+  } catch (e) { st.textContent = "Oh no (=ＴェＴ=) " + e.message; }
+  finally { b.disabled = false; }
+};
 const personLabel = (m) => (m.names && m.names.length ? m.names[0] : m.contact_id);
 function drawIdeas() {
   const box = $("ideas"); box.replaceChildren();
@@ -439,7 +458,8 @@ function drawIdeas() {
     later.onclick = () => { hiddenIdeas.add(idea.circle + "|" + idea.kind); drawIdeas(); };
     const never = el("button", { className: "b small danger", textContent: "🙅 Never suggest" });
     never.onclick = async () => { await api("/api/circle-ideas/apply", { circle: idea.circle, accept: [], skip: idea.members.map(m => m.contact_id) }); loadPeople(); };
-    box.append(el("div", { className: "idea-card" }, name, vars,
+    const badge = idea.kind === "topic" ? el("span", { className: "tag clone", textContent: "🔮 topic", style: "float:right" }) : "";
+    box.append(el("div", { className: "idea-card" }, badge, name, vars,
       el("div", { className: "why", textContent: `${idea.reason} · ${idea.members.length} ${idea.members.length === 1 ? "person" : "people"}` }),
       mem, el("div", { className: "row" }, ok, later, never)));
   }

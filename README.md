@@ -113,7 +113,7 @@ its new text. A newer full export can simply be imported on top.
 `uv run replic chats ui` opens a page in your browser (it runs only on your own PC, at
 `127.0.0.1`, and nothing is sent anywhere). Tabs: **Import** (pick the export folder, count
 first, then import, with every setting), **Chats** (what was kept, with an Exclude button),
-**Bots** (mark which bots are your clones), **People** (circle ideas to approve in groups or one click per person, names next to their ids, circles,
+**Bots** (mark which bots are your clones), **People** (circle ideas to approve in groups or one click per person, including 🔮 topic circles grouped by what you talk about, optionally using your local model, names next to their ids, circles,
 merging two ids of the same person) and **Excluded**. Names and chat titles show there because
 it is your screen; the command line still prints counts only. `replic chats ui --demo` opens it
 on a fake export to try things safely.

@@ -19,6 +19,14 @@ WORDS = (
 ).split()
 
 
+# Topic words, so fake chats have something to be "about" (for topic circles).
+TOPICS = {
+    "gaming": "raid boss loot minecraft server lobby speedrun steam discord patch ranked".split(),
+    "home": "dinner groceries doctor grandma laundry holidays recipe garden visit soup".split(),
+    "uni": "lecture exam deadline professor homework campus seminar thesis library grades".split(),
+}
+
+
 def _text(rng: random.Random) -> str:
     return " ".join(rng.choice(WORDS) for _ in range(rng.randint(2, 9)))
 
@@ -26,6 +34,7 @@ def _text(rng: random.Random) -> str:
 class _Chat:
     def __init__(self, rng: random.Random, start: int):
         self.rng, self.t, self.next_id, self.messages = rng, start, 1, []
+        self.topic: list[str] | None = None
 
     def add(self, uid: int | str, name: str, text: str | list | None = None, **extra) -> dict:
         self.t += self.rng.randint(20, 4000)
@@ -37,12 +46,19 @@ class _Chat:
             "date_unixtime": str(self.t),
             "from": name,
             "from_id": from_id,
-            "text": text if text is not None else _text(self.rng),
+            "text": text if text is not None else self._topical(_text(self.rng)),
         }
         m.update(extra)
         self.messages.append(m)
         self.next_id += 1
         return m
+
+    def _topical(self, text: str) -> str:
+        if not self.topic:
+            return text
+        n = self.next_id
+        # No rng draws here, so adding topics never shifts the rest of the fake export.
+        return f"{text} {self.topic[(n * 7) % len(self.topic)]} {self.topic[(n * 3 + 1) % len(self.topic)]}"
 
     def service(self, actor: int, action: str) -> None:
         self.t += 60
@@ -66,6 +82,7 @@ def make_export(seed: int = 7, start: int = 1_577_836_800) -> dict:
     # Direct chats: lots of back and forth, a reply, an edit, a photo, a forward.
     for pid in (2000, 2001, 2002):
         c = _Chat(rng, start)
+        c.topic = TOPICS["home" if pid == 2002 else "gaming"]
         for _ in range(40):
             who = rng.choice([SELF_ID, pid])
             c.add(who, me if who == SELF_ID else people[pid])
@@ -86,6 +103,7 @@ def make_export(seed: int = 7, start: int = 1_577_836_800) -> dict:
 
     # A group Alice writes in, with a linked channel's post inside it.
     c = _Chat(rng, start)
+    c.topic = TOPICS["uni"]
     c.service(2004, "create_group")
     for i in range(120):
         who = SELF_ID if i % 15 == 0 else rng.choice(list(people)[4:10])
@@ -123,6 +141,7 @@ def make_export(seed: int = 7, start: int = 1_577_836_800) -> dict:
 
     # A supergroup she left, where she did write.
     c = _Chat(rng, start)
+    c.topic = TOPICS["gaming"]
     for i in range(30):
         who = SELF_ID if i % 10 == 0 else 2010
         c.add(who, me if who == SELF_ID else people[2010])
