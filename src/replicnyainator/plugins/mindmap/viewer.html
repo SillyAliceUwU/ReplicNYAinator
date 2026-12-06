@@ -2,20 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mind map · __TITLE__</title>
 <script>__D3__</script>
 <style>
-  :root { --bg:#0f1117; --panel:#171a23; --ink:#e7e9ee; --dim:#8b91a1; --accent:#c792ea; --hit:#ffcb6b; }
-  * { box-sizing: border-box; }
+  :root { --bg:#0f1117; --panel:#171a23; --ink:#e7e9ee; --dim:#8b91a1; --accent:#c792ea; --hit:#ffcb6b; --line:#2a2f3d; }
+  * { box-sizing: border-box; min-width: 0; }
   body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--ink); display:grid; grid-template-columns: 1fr 380px; height:100vh; }
-  #map { position:relative; overflow:hidden; }
-  svg { width:100%; height:100%; display:block; }
-  header { position:absolute; top:10px; left:12px; right:12px; display:flex; gap:10px; align-items:center; z-index:2; }
-  #crumbs { color:var(--dim); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #map { position:relative; overflow:hidden; background:var(--mapbg, var(--bg)); }
+  svg#svg { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  header { position:absolute; top:10px; left:12px; right:12px; display:flex; gap:10px; align-items:center; z-index:2; flex-wrap:wrap; }
+  #crumbs { color:var(--dim); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:#000a; border-radius:8px; padding:5px 9px; }
   #crumbs a { color:var(--ink); cursor:pointer; text-decoration:none; }
   #crumbs a:hover { color:var(--accent); }
-  input { background:var(--panel); color:var(--ink); border:1px solid #2a2f3d; border-radius:6px; padding:6px 9px; width:220px; }
-  aside { background:var(--panel); padding:16px; overflow:auto; border-left:1px solid #232735; }
+  #try { position:absolute; left:12px; bottom:12px; right:12px; z-index:2; pointer-events:none; }
+  #try span { background:#000b; border-radius:8px; padding:5px 9px; font-size:13px; display:inline-block; max-width:620px; }
+  #try b { color:var(--accent); }
+  input[type=search], input#q { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:6px 9px; width:240px; font-size:14px; }
+  aside { background:var(--panel); overflow:auto; border-left:1px solid #232735; }
+  .tabs { display:flex; gap:6px; padding:10px 16px 0; position:sticky; top:0; background:var(--panel); z-index:1; border-bottom:1px solid #232735; }
+  .tabs button { background:none; border:0; border-bottom:2px solid transparent; color:var(--dim); font:inherit; font-weight:600; padding:6px 8px; cursor:pointer; }
+  .tabs button.on { color:var(--ink); border-color:var(--accent); }
+  #panel, #tune { padding:14px 16px 40px; }
   aside h2 { margin:0 0 4px; font-size:17px; }
   .meta { color:var(--dim); font-size:12px; margin-bottom:10px; }
   .chips span, .chips a { display:inline-block; background:#232735; border-radius:10px; padding:1px 8px; margin:2px 3px 2px 0; font-size:12px; }
@@ -23,116 +31,470 @@
   h3 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:14px 0 6px; }
   .mem { padding:7px 0; border-top:1px solid #232735; }
   .mem small { color:var(--dim); }
-  circle { cursor:pointer; }
-  .label { pointer-events:none; text-anchor:middle; fill:var(--ink); font-size:11px; text-shadow:0 1px 3px #000; }
-  .link { stroke:var(--accent); fill:none; pointer-events:none; }
-  .hit { stroke:var(--hit) !important; stroke-width:2.5px !important; }
+  .bar { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  button.act { background:#232735; color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px 9px; font:inherit; font-size:13px; cursor:pointer; }
+  button.act.main { background:var(--accent); color:#1a1020; border-color:var(--accent); font-weight:700; }
+  details { border-top:1px solid #232735; padding:4px 0; }
+  summary { cursor:pointer; font-weight:700; padding:6px 0; }
+  .row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; padding:6px 6px; border-radius:6px; align-items:center; }
+  .row:hover { background:#ffffff08; }
+  .row.live { background:#c792ea1f; }
+  .row .nm { font-weight:600; font-size:13.5px; }
+  .row .ds { grid-column:1/-1; color:var(--dim); font-size:12px; }
+  .row .ct { grid-column:1/-1; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  .tag { font-size:10.5px; color:var(--accent); border:1px solid var(--accent); border-radius:999px; padding:0 5px; margin-left:5px; }
+  button.solo { background:none; border:1px solid var(--line); color:var(--accent); border-radius:999px; padding:2px 9px; font:inherit; font-size:12px; cursor:pointer; }
+  select { background:#232735; color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:3px 5px; font:inherit; font-size:13px; }
+  input[type=range], input[type=checkbox], input[type=radio] { accent-color:var(--accent); }
+  .val { font-size:12px; color:var(--dim); }
+  textarea#copybox { width:100%; height:100px; display:none; background:#0f1117; color:var(--ink); border:1px solid var(--line); border-radius:6px; font:12px monospace; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media (max-width: 900px) { body { grid-template-columns:1fr; grid-template-rows:65vh auto; height:auto; } aside { border-left:0; } }
 </style>
 </head>
 <body>
 <div id="map">
-  <header><div id="crumbs"></div><input id="q" placeholder="Search words in memories…"></header>
-  <svg></svg>
+  <header><div id="crumbs"></div><input id="q" placeholder="Search words in memories…" aria-label="Search"></header>
+  <svg id="svg" aria-label="Mind map"></svg>
+  <div id="try"></div>
 </div>
-<aside id="panel"></aside>
+<aside>
+  <div class="tabs"><button class="on" data-tab="panel">Area</button><button data-tab="tune">Tune the look</button></div>
+  <div id="panel"></div>
+  <div id="tune" hidden>
+    <p class="meta">Every switch starts at today's look. Solo shows one idea alone; switches combine. Your choices are kept in this browser; Copy my setup gives you text to paste in the thread.</p>
+    <div class="bar"><button class="act main" id="reset">Back to today's look</button><button class="act" id="copy">Copy my setup</button></div>
+    <textarea id="copybox" readonly></textarea>
+    <div id="ideas"></div>
+  </div>
+</aside>
 <script>
+{
 const DATA = __DATA__;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const byId = new Map(DATA.areas.map(a => [a.id, a]));
 const linksOf = new Map();
-for (const l of DATA.links) {
-  for (const [x, y] of [[l.a, l.b], [l.b, l.a]]) {
-    if (!linksOf.has(x)) linksOf.set(x, []);
-    linksOf.get(x).push({other: y, w: l.w, shared: l.shared});
-  }
+for (const l of DATA.links) for (const [x, y] of [[l.a, l.b], [l.b, l.a]]) { if (!linksOf.has(x)) linksOf.set(x, []); linksOf.get(x).push({other: y, w: l.w, shared: l.shared}); }
+const yearOf = d => { const y = parseInt(String(d || "").slice(0, 4), 10); return y > 1900 ? y : null; };
+const YEARS = [...new Set(DATA.memories.map(m => yearOf(m.date)).filter(Boolean))].sort();
+const Y0 = YEARS[0] || 2020, Y1 = YEARS[YEARS.length - 1] || 2026;
+// per-area facts the look can use: average year, main kind, link degree
+const facts = new Map();
+for (const a of DATA.areas) {
+  if (a.children.length) continue;
+  const ms = (a.memories || []).map(i => DATA.memories[i]);
+  const ys = ms.map(m => yearOf(m.date)).filter(Boolean);
+  const kinds = d3.rollup(ms, v => v.length, m => m.kind);
+  facts.set(a.id, {ysum: d3.sum(ys), yn: ys.length, kinds, years: ys});
 }
 const rootArea = DATA.areas.find(a => a.parent === null);
 function toTree(a) { return {area: a, children: a.children.map(id => toTree(byId.get(id)))}; }
-const root = d3.hierarchy(toTree(rootArea)).sum(d => d.children.length ? 0 : d.area.size).sort((a, b) => b.value - a.value);
-const nodeOf = new Map(); root.each(n => nodeOf.set(n.data.area.id, n));
+const KINDS = [...new Set(DATA.memories.map(m => m.kind))];
 
-const svg = d3.select("svg");
-const g = svg.append("g");
-const linkLayer = g.append("g");
-const circleLayer = g.append("g");
-const labelLayer = g.append("g");
-let width, height, focus = root, view;
-const colour = d3.scaleSequential([0, 8], d3.interpolateCool);
+// ---------- settings ----------
+const BASE = {size:"count", minSize:0, pad:3, yFrom:Y0, yTo:Y1, overlap:false, nav:"click", peek:false, cut:0, layers:"all", ctx:false, fisheye:false, trail:false,
+  dur:650, ease:"soft", bloom:false, breathe:false, pulse:false, ripple:false, calm:false, colour:"depth", theme:"midnight", glow:false, cb:false,
+  thresh:0, hoverLinks:false, reach:false, shape:"straight", intensity:"both", labelMode:"layer", labelMin:24, words:"name", rim:false, noOverlap:false, emphasis:false};
+const STORE_KEY = "replic-map-look";
+let S = {...BASE};
+try { Object.assign(S, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); } catch (e) {}
+const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(Object.entries(S).filter(([k, v]) => v !== BASE[k])))); } catch (e) {} };
+const LAYOUT_KEYS = ["size", "minSize", "pad", "yFrom", "yTo"];
+const THEMES = {
+  midnight:{bg:"#0f1117", ink:"#e7e9ee", leaf:"#2b3245", accent:"#c792ea", hit:"#ffcb6b", seq:d3.interpolateCool, cat:d3.schemeTableau10},
+  nya:{bg:"#17121f", ink:"#f6eefc", leaf:"#3a2d4f", accent:"#ff8fd2", hit:"#ffe08a", seq:t => d3.interpolateRgb("#c3a1ff", "#ff8fd2")(t), cat:["#ff8fd2","#c3a1ff","#8fe3b8","#ffcf7a","#7ac8ff","#ff8a9b","#e2b6ff"]},
+  pastel:{bg:"#1b1d24", ink:"#f4f1ea", leaf:"#3b3f4c", accent:"#f7c5d9", hit:"#fff1a8", seq:t => d3.interpolateRgb("#b5d8f5", "#f7c5d9")(t), cat:d3.schemePastel1},
+  contrast:{bg:"#000000", ink:"#ffffff", leaf:"#333333", accent:"#00e5ff", hit:"#ffff00", seq:t => d3.interpolateRgb("#00e5ff", "#ff00e6")(t), cat:["#00e5ff","#ff00e6","#ffff00","#00ff6a","#ff7a00","#ffffff","#8a7dff"]},
+  daylight:{bg:"#f6f3ee", ink:"#1d1a24", leaf:"#d9d3e6", accent:"#8a3ffc", hit:"#d4590a", seq:t => d3.interpolateRgb("#a6c8ff", "#8a3ffc")(t), cat:d3.schemeTableau10}
+};
+const OKABE = ["#E69F00","#56B4E9","#009E73","#F0E442","#0072B2","#D55E00","#CC79A7"];
+const EASE = {soft:d3.easeCubicInOut, linear:d3.easeLinear, snappy:d3.easeExpOut, bouncy:d3.easeBackOut.overshoot(1.4)};
+const fx = () => ({dur: S.calm ? 0 : S.dur, bloom: S.bloom && !S.calm, breathe: S.breathe && !S.calm, pulse: (S.pulse || S.intensity === "pulse") && !S.calm, ripple: S.ripple && !S.calm});
 
-function layout() {
-  const box = document.getElementById("map").getBoundingClientRect();
-  width = box.width; height = box.height;
-  d3.pack().size([Math.min(width, height), Math.min(width, height)]).padding(3)(root);
-}
-layout();
-
-const circles = circleLayer.selectAll("circle").data(root.descendants()).join("circle")
-  .attr("fill", d => d.children ? colour(d.depth) : "#2b3245").attr("fill-opacity", d => d.children ? 0.25 : 0.85)
-  .attr("stroke", "#000").attr("stroke-opacity", 0.3)
-  .on("click", (e, d) => { e.stopPropagation(); select(d); if (d.children) zoomTo(d); else if (d.parent && focus !== d.parent) zoomTo(d.parent); });
-const labels = labelLayer.selectAll("text").data(root.descendants()).join("text").attr("class", "label").text(d => d.data.area.label);
-svg.on("click", () => { if (focus.parent) { zoomTo(focus.parent); select(focus); } });
-
-function zoomView(v) {
-  view = v;
-  const k = Math.min(width, height) / v[2];
-  const tx = width / 2, ty = height / 2;
-  circles.attr("cx", d => (d.x - v[0]) * k + tx).attr("cy", d => (d.y - v[1]) * k + ty).attr("r", d => d.r * k);
-  labels.attr("x", d => (d.x - v[0]) * k + tx).attr("y", d => (d.y - v[1]) * k + ty);
-  drawLinks(k, tx, ty);
-}
-function zoomTo(d) {
-  focus = d;
-  const t = svg.transition().duration(650).tween("zoom", () => {
-    const i = d3.interpolateZoom(view, [d.x, d.y, d.r * 2.1]);
-    return t => zoomView(i(t));
+// ---------- hierarchy ----------
+function build() {
+  const h = d3.hierarchy(toTree(rootArea));
+  const leafVal = a => {
+    const f = facts.get(a.id), n = a.size;
+    switch (S.size) {
+      case "root": return Math.sqrt(n);
+      case "log": return Math.log2(1 + n);
+      case "links": return 1 + (linksOf.get(a.id) || []).length * 3;
+      case "period": { const k = f ? f.years.filter(y => y >= S.yFrom && y <= S.yTo).length : 0; return Math.max(k, n * .04); }
+      default: return n;
+    }
+  };
+  if (S.size === "equal") { h.value = 1; h.eachBefore(n => (n.children || []).forEach(c => c.value = n.value / n.children.length)); }
+  else { const mx = d3.max(DATA.areas.filter(a => !a.children.length), leafVal) || 1; h.sum(d => d.children.length ? 0 : Math.max(leafVal(d.area), mx * S.minSize / 100)); }
+  h.sort((a, b) => b.value - a.value);
+  h.eachAfter(n => {
+    n.key = n.data.area.id;
+    if (!n.children) { const f = facts.get(n.key) || {ysum:0, yn:0, kinds:new Map()}; n.ysum = f.ysum; n.yn = f.yn; n.kinds = new Map(f.kinds); }
+    else { n.ysum = d3.sum(n.children, c => c.ysum); n.yn = d3.sum(n.children, c => c.yn); n.kinds = new Map(); n.children.forEach(c => c.kinds.forEach((v, k) => n.kinds.set(k, (n.kinds.get(k) || 0) + v))); }
+    n.year = n.yn ? n.ysum / n.yn : Y0;
+    n.kind = [...n.kinds].sort((a, b) => b[1] - a[1])[0]?.[0];
   });
-  labels.style("display", n => n.parent === focus || (n === focus && !n.children) ? null : "none");
-  crumbs(d);
+  d3.pack().size([1000, 1000]).padding(S.pad)(h);
+  h.each(n => { const t = n.ancestors().find(a => a.depth === 1); n.topIdx = t ? t.parent.children.indexOf(t) : 0; n.inside = new Set(n.ancestors()); });
+  return h;
 }
-function drawLinks(k, tx, ty) {
-  const visible = new Set((focus.children || []).map(c => c.data.area.id));
-  const ls = DATA.links.filter(l => visible.has(l.a) && visible.has(l.b));
-  linkLayer.selectAll("line").data(ls).join("line").attr("class", "link")
-    .attr("stroke-opacity", l => 0.15 + 0.6 * l.w).attr("stroke-width", l => 1 + 3 * l.w)
-    .attr("x1", l => (nodeOf.get(l.a).x - view[0]) * k + tx).attr("y1", l => (nodeOf.get(l.a).y - view[1]) * k + ty)
-    .attr("x2", l => (nodeOf.get(l.b).x - view[0]) * k + tx).attr("y2", l => (nodeOf.get(l.b).y - view[1]) * k + ty);
+
+// ---------- state ----------
+const svg = d3.select("#svg");
+const defs = svg.append("defs");
+defs.append("filter").attr("id", "glow").attr("x", "-30%").attr("y", "-30%").attr("width", "160%").attr("height", "160%").html('<feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>');
+const rimDefs = defs.append("g");
+const gBridge = svg.append("g"), gLinks = svg.append("g"), gCirc = svg.append("g"), gTrail = svg.append("g"), gPulse = svg.append("g"), gRipple = svg.append("g"), gLab = svg.append("g"), gBadge = svg.append("g");
+let root = build(), nodeOf = new Map(), focus = root, sel = root, hover = null, T = d3.zoomIdentity, W = 800, H = 600, hits = new Set();
+let anim = null, bloom = null, trail = null, rafOn = false;
+const index = () => { nodeOf = new Map(); root.each(n => nodeOf.set(n.key, n)); };
+index();
+const within = (n, a) => n.inside.has(a);
+
+const zoom = d3.zoom().scaleExtent([.3, 2000]).filter(ev => S.nav === "wheel" && !ev.button && ev.type !== "dblclick")
+  .on("zoom", ev => { T = ev.transform; if (S.nav === "wheel" && ev.sourceEvent) { focus = findFocus(); crumbs(); } draw(); });
+svg.call(zoom).on("dblclick.zoom", null);
+const fitT = n => { const k = Math.min(W, H) / (n.r * 2.1); return d3.zoomIdentity.translate(W / 2 - n.x * k, H / 2 - n.y * k).scale(k); };
+function resize() { const b = document.getElementById("map").getBoundingClientRect(); W = b.width; H = b.height; }
+function zoomTo(n, quiet) {
+  if (!n) return; focus = n; crumbs();
+  const d = fx().dur;
+  if (fx().bloom && !quiet) { bloom = {node:n, t0:performance.now(), dur:Math.max(d, 450)}; kick(); }
+  svg.interrupt().transition().duration(quiet ? 0 : d).ease(EASE[S.ease]).call(zoom.transform, fitT(n));
 }
-function crumbs(d) {
-  const el = document.getElementById("crumbs");
-  el.innerHTML = "";
-  d.ancestors().reverse().forEach((n, i) => {
-    if (i) el.append(" › ");
-    const a = document.createElement("a"); a.textContent = n.data.area.label;
-    a.onclick = () => { zoomTo(n); select(n); }; el.append(a);
+function findFocus() {
+  let best = root; const cx = (W / 2 - T.x) / T.k, cy = (H / 2 - T.y) / T.k, lim = .33 * Math.min(W, H);
+  root.each(n => { if (n.children && n.r * T.k >= lim && Math.hypot(n.x - cx, n.y - cy) < n.r && n.depth > best.depth) best = n; });
+  return best;
+}
+
+// ---------- colour ----------
+const theme = () => { const t = THEMES[S.theme] || THEMES.midnight; return S.cb ? {...t, cat:OKABE} : t; };
+function fillOf(n, leafShown) {
+  const t = theme();
+  switch (S.colour) {
+    case "family": { const c = d3.color(t.cat[n.topIdx % t.cat.length]); return n.depth === 0 ? t.leaf : (leafShown ? c.darker(.2) : c.brighter(.3 * (n.depth - 1))) + ""; }
+    case "kind": return n.kind ? t.cat[KINDS.indexOf(n.kind) % t.cat.length] : t.leaf;
+    case "age": return d3.interpolateRgb(S.theme === "daylight" ? "#cfc8bd" : "#4a4f5e", t.accent)(Y1 > Y0 ? (n.year - Y0) / (Y1 - Y0) : 1);
+    default: return leafShown ? t.leaf : t.seq(n.depth / 8);
+  }
+}
+
+// ---------- geometry ----------
+function geom(now) {
+  const G = new Map(); const fr = focus.r * T.k, fcx = focus.x * T.k + T.x, fcy = focus.y * T.k + T.y;
+  const ta = anim ? EASE.soft(Math.min(1, (now - anim.t0) / anim.dur)) : 1;
+  const tb = bloom ? EASE.bouncy(Math.min(1, (now - bloom.t0) / bloom.dur)) : 1;
+  root.each(n => {
+    let x = n.x, y = n.y, r = n.r, op = 1;
+    if (anim) { const p = anim.prev.get(n.key); if (p) { x = p.x + (n.x - p.x) * ta; y = p.y + (n.y - p.y) * ta; r = p.r + (n.r - p.r) * ta; } else op = ta; }
+    let sx = x * T.k + T.x, sy = y * T.k + T.y, sr = r * T.k;
+    if (bloom && n.parent === bloom.node) { const px = n.parent.x * T.k + T.x, py = n.parent.y * T.k + T.y; sx = px + (sx - px) * tb; sy = py + (sy - py) * tb; sr *= Math.max(0, tb); }
+    if (fx().breathe) sr *= 1 + .025 * Math.sin(now / (500 + 900 * (Y1 - n.year) / Math.max(1, Y1 - Y0)) + n.r);
+    const inF = within(n, focus);
+    if (S.fisheye && !inF && !focus.inside.has(n)) {
+      const dx = sx - fcx, dy = sy - fcy, d = Math.hypot(dx, dy) || 1, R0 = fr * 1.02, Rm = Math.min(W, H) * .5 + Math.max(W, H) * .08;
+      if (d > R0 * .9) { const d2 = R0 + (Rm - R0) * (1 - Math.exp(-(d - R0) / (fr * 1.5))); const s = Math.max(.08, (d2 - R0) / Math.max(1, d - R0)); sx = fcx + dx / d * d2; sy = fcy + dy / d * d2; sr = Math.max(2, sr * Math.min(1, s * 2)); }
+    }
+    G.set(n, {sx, sy, sr, op, inF});
   });
+  return G;
 }
-function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
+function visible(n, g) {
+  if (S.cut && n.depth > S.cut) return false;
+  if (S.peek && hover && n.parent === hover) return "peek";
+  if (g.inF && S.layers !== "all" && n.depth - focus.depth > +S.layers) return false;
+  return g.sr > .4;
+}
+const leafShown = n => !n.children || (S.cut && n.depth === S.cut) || (S.layers !== "all" && n.depth - focus.depth === +S.layers && within(n, focus));
+
+// ---------- draw ----------
+function draw() {
+  const now = performance.now(), t = theme(), G = geom(now);
+  document.getElementById("map").style.setProperty("--mapbg", t.bg);
+  const nodes = root.descendants().filter(n => visible(n, G.get(n)));
+  const trailSet = S.trail ? new Set(focus.ancestors()) : new Set();
+  const sl = n => n === sel && sel !== focus && sel !== root;
+  gCirc.attr("filter", S.glow ? "url(#glow)" : null);
+  gCirc.selectAll("circle").data(nodes, n => n.key).join("circle")
+    .attr("cx", n => G.get(n).sx).attr("cy", n => G.get(n).sy).attr("r", n => Math.max(0, G.get(n).sr))
+    .attr("fill", n => fillOf(n, leafShown(n)))
+    .attr("fill-opacity", n => { const g = G.get(n); let o = leafShown(n) ? .85 : .25; if (visible(n, g) === "peek") o = .35; if (S.ctx && !g.inF) o *= .35; return o * g.op; })
+    .attr("stroke", n => (trailSet.has(n) && n !== root) ? t.accent : sl(n) || hits.has(n) ? t.hit : S.ctx && n === focus.parent ? t.accent : "#000")
+    .attr("stroke-width", n => (trailSet.has(n) && n !== root) ? 3 : sl(n) || hits.has(n) ? 2.5 : S.ctx && n === focus.parent ? 3 : 1)
+    .attr("stroke-opacity", n => (trailSet.has(n) || sl(n) || hits.has(n) || (S.ctx && n === focus.parent)) ? .95 : .3)
+    .style("cursor", "pointer")
+    .on("click", (e, n) => { e.stopPropagation(); select(n); if (n.children && !(S.cut && n.depth >= S.cut)) zoomTo(n); else if (n.parent && focus !== n.parent) zoomTo(n.parent); })
+    .on("mouseenter", (e, n) => { hover = n; if (S.peek || S.hoverLinks) draw(); }).on("mouseleave", () => { hover = null; if (S.peek || S.hoverLinks) draw(); });
+  drawBridges(G, t); drawLinks(G, t, now); drawTrail(G, t); drawLabels(nodes, G, t);
+}
+function linkSet() {
+  const kids = new Set(focus.children || []); const agg = [], out = new Map();
+  for (const l of DATA.links) {
+    if (l.w < S.thresh) continue;
+    const a = nodeOf.get(l.a), b = nodeOf.get(l.b); if (!a || !b) continue;
+    const ia = kids.has(a), ib = kids.has(b);
+    if (ia && ib) agg.push({a, b, w:l.w, shared:l.shared});
+    else if (S.reach && (ia || ib)) { const inside = ia ? a : b, other = ia ? b : a; const top = other.ancestors().find(x => x.parent === root) || other; const k = inside.key + "|" + top.key; const o = out.get(k); out.set(k, {a:inside, far:other, w:Math.max(l.w, o ? o.w : 0), n:(o ? o.n : 0) + 1}); }
+  }
+  let ls = agg, os = [...out.values()];
+  if (S.hoverLinks) { const f = n => n && (n === hover || n === sel || (sel && within(sel, n)) || (hover && within(hover, n))); ls = ls.filter(l => f(l.a) || f(l.b)); os = os.filter(l => f(l.a)); }
+  return {ls, os};
+}
+function linkStyle(l, t) {
+  let w = 1 + 3 * l.w, o = .15 + .6 * l.w;
+  if (S.intensity === "thickness") o = .6; if (S.intensity === "brightness") w = 1.6; if (S.intensity === "pulse") { w = 1.4; o = .35; }
+  return {c:t.accent, w, o};
+}
+function pathFor(x1, y1, x2, y2) {
+  if (S.shape === "straight") return {d:`M${x1},${y1}L${x2},${y2}`, q:false};
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2; let cx, cy;
+  if (S.shape === "curved") { cx = mx - (y2 - y1) * .22; cy = my + (x2 - x1) * .22; }
+  else { const fx2 = focus.x * T.k + T.x, fy2 = focus.y * T.k + T.y; cx = mx * .35 + fx2 * .65; cy = my * .35 + fy2 * .65; }
+  return {d:`M${x1},${y1}Q${cx},${cy} ${x2},${y2}`, q:true, cx, cy};
+}
+function edge(g1, g2) { const dx = g2.sx - g1.sx, dy = g2.sy - g1.sy, d = Math.hypot(dx, dy) || 1; return [g1.sx + dx / d * g1.sr * .9, g1.sy + dy / d * g1.sr * .9, g2.sx - dx / d * g2.sr * .9, g2.sy - dy / d * g2.sr * .9]; }
+function drawLinks(G, t, now) {
+  const {ls, os} = linkSet();
+  const fcx = focus.x * T.k + T.x, fcy = focus.y * T.k + T.y, fr = focus.r * T.k;
+  const items = ls.map(l => { const [x1, y1, x2, y2] = edge(G.get(l.a), G.get(l.b)); return {l, p:pathFor(x1, y1, x2, y2), x1, y1, x2, y2}; });
+  const outs = os.map(l => { const g = G.get(l.a), f = G.get(l.far); const ang = Math.atan2(f.sy - fcy, f.sx - fcx); const x2 = fcx + Math.cos(ang) * fr, y2 = fcy + Math.sin(ang) * fr; const [x1, y1] = edge(g, {sx:x2, sy:y2, sr:0}); return {l, p:pathFor(x1, y1, x2, y2), x1, y1, x2, y2}; });
+  const all = items.concat(outs);
+  gLinks.selectAll("path").data(all).join("path").attr("fill", "none").style("pointer-events", "none").attr("d", d => d.p.d)
+    .each(function (d) { const s = linkStyle(d.l, t); d.s = s; d3.select(this).attr("stroke", s.c).attr("stroke-width", s.w).attr("stroke-opacity", s.o); });
+  gBadge.selectAll("g").data(outs).join(e => { const g = e.append("g"); g.append("circle").attr("r", 9); g.append("text").attr("text-anchor", "middle").attr("dy", 4).attr("font-size", 10).attr("font-weight", 700); return g; })
+    .attr("transform", d => `translate(${d.x2},${d.y2})`).each(function (d) { const g = d3.select(this); g.select("circle").attr("fill", t.accent); g.select("text").attr("fill", "#1a1020").text(d.l.n); });
+  const pul = fx().pulse ? all.filter(d => S.intensity === "pulse" || [d.l.a, d.l.b].some(n => n === sel || (sel && within(sel, n)))) : [];
+  gPulse.selectAll("circle").data(pul).join("circle").attr("r", 3.5).attr("fill", d => d.s.c)
+    .each(function (d) { const sp = S.intensity === "pulse" ? .2 + d.l.w * .9 : .5; const u = ((now / 1000) * sp) % 1, q = 1 - u;
+      const x = d.p.q ? q * q * d.x1 + 2 * q * u * d.p.cx + u * u * d.x2 : d.x1 + (d.x2 - d.x1) * u, y = d.p.q ? q * q * d.y1 + 2 * q * u * d.p.cy + u * u * d.y2 : d.y1 + (d.y2 - d.y1) * u;
+      d3.select(this).attr("cx", x).attr("cy", y); });
+  if (pul.length) kick();
+}
+function drawBridges(G, t) {
+  const kids = new Set(focus.children || []);
+  const br = S.overlap ? DATA.links.map(l => ({a:nodeOf.get(l.a), b:nodeOf.get(l.b), w:l.w})).filter(x => kids.has(x.a) && kids.has(x.b) && x.w > .3) : [];
+  gBridge.selectAll("line").data(br).join("line").attr("stroke", t.accent).attr("stroke-linecap", "round").attr("stroke-opacity", .16)
+    .each(function (d) { const a = G.get(d.a), b = G.get(d.b); const [x1, y1, x2, y2] = edge(a, b); d3.select(this).attr("x1", x1).attr("y1", y1).attr("x2", x2).attr("y2", y2).attr("stroke-width", Math.min(a.sr, b.sr) * Math.min(1.2, d.w)); });
+}
+function drawTrail(G, t) {
+  const pts = trail ? trail.path.slice(0, trail.step + 1).map(n => G.get(n)).filter(Boolean) : [];
+  gTrail.selectAll("polyline").data(pts.length > 1 ? [pts] : []).join("polyline").attr("fill", "none").attr("stroke", t.hit).attr("stroke-width", 3).attr("stroke-dasharray", "6 6").attr("stroke-linejoin", "round").attr("points", d => d.map(p => p.sx + "," + p.sy).join(" "));
+  gTrail.selectAll("circle").data(pts).join("circle").attr("cx", p => p.sx).attr("cy", p => p.sy).attr("r", (p, i) => i === pts.length - 1 ? 12 : 6).attr("fill", t.hit).attr("fill-opacity", (p, i) => i === pts.length - 1 ? .9 : .5).attr("filter", "url(#glow)");
+}
+function labelText(n, g) {
+  const name = n.data.area.label; if (S.words === "one") return [name.split(/[\s,·/]+/)[0]];
+  if (S.words === "more" && g.sr > S.labelMin * 2.4) return [name, n.data.area.keywords.slice(0, 3).join(", ") + " · " + n.data.area.size];
+  return [name];
+}
+function drawLabels(nodes, G, t) {
+  let cand = [];
+  for (const n of nodes) {
+    const g = G.get(n); let show, op = g.op;
+    if (S.labelMode === "layer") show = n.parent === focus || (n === focus && !n.children);
+    else { show = g.sr >= S.labelMin; op *= Math.min(1, (g.sr - S.labelMin) / (S.labelMin * .5) + .15); }
+    if (hits.has(n) && g.sr > 6 && n.parent === focus) show = true;
+    if (show && g.sr > 4) cand.push({n, g, op});
+  }
+  const rims = S.rim ? cand.filter(c => c.n.children && !leafShown(c.n) && c.g.sr > 70 && c.n !== root) : [];
+  if (S.rim) cand = cand.filter(c => !rims.includes(c));
+  cand.sort((a, b) => b.g.sr - a.g.sr);
+  if (S.noOverlap) { const placed = []; cand = cand.filter(c => { const lines = labelText(c.n, c.g); const w = Math.max(...lines.map(s => s.length)) * 6.4 + 4, h = lines.length * 14; const b = [c.g.sx - w / 2, c.g.sy - h / 2, c.g.sx + w / 2, c.g.sy + h / 2]; if (placed.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])) return false; placed.push(b); return true; }); }
+  if (cand.length > 600) cand = cand.slice(0, 600);
+  const fresh = n => S.emphasis && n.year >= Y1 - .5;
+  gLab.selectAll("text.c").data(cand, c => c.n.key).join("text").attr("class", "c").attr("text-anchor", "middle").attr("pointer-events", "none")
+    .attr("x", c => c.g.sx).attr("y", c => c.g.sy).attr("opacity", c => c.op)
+    .style("font", c => `${(S.emphasis && (c.n === sel || fresh(c.n))) || hits.has(c.n) ? 700 : 500} ${fresh(c.n) ? 12.5 : 11}px system-ui,sans-serif`)
+    .style("paint-order", "stroke").attr("stroke", S.theme === "daylight" ? "#fff" : "#000").attr("stroke-width", 3).attr("stroke-opacity", .7)
+    .attr("fill", c => hits.has(c.n) || (S.emphasis && c.n === sel) ? t.hit : fresh(c.n) ? t.accent : t.ink)
+    .each(function (c) { const lines = labelText(c.n, c.g); d3.select(this).selectAll("tspan").data(lines).join("tspan").attr("x", c.g.sx).attr("dy", (s, i) => i ? 14 : (lines.length > 1 ? -3 : 4)).attr("font-size", (s, i) => i ? 10 : null).attr("font-weight", (s, i) => i ? 400 : null).text(s => s); });
+  const rid = c => "rim-" + String(c.n.key).replace(/[^a-z0-9]/gi, "_");
+  rimDefs.selectAll("path").data(rims, c => c.n.key).join("path").attr("id", rid)
+    .attr("d", c => { const r = c.g.sr - 9, a0 = Math.PI * 1.15, a1 = Math.PI * 1.85; return `M${c.g.sx + r * Math.cos(a0)},${c.g.sy + r * Math.sin(a0)}A${r},${r} 0 0 1 ${c.g.sx + r * Math.cos(a1)},${c.g.sy + r * Math.sin(a1)}`; });
+  gLab.selectAll("text.r").data(rims, c => c.n.key).join(e => { const x = e.append("text").attr("class", "r"); x.append("textPath"); return x; })
+    .attr("fill", t.ink).attr("opacity", c => c.op).style("font", "700 12.5px system-ui,sans-serif").attr("pointer-events", "none")
+    .select("textPath").attr("href", c => "#" + rid(c)).attr("startOffset", "50%").attr("text-anchor", "middle").text(c => c.n.data.area.label);
+}
+
+// ---------- loop, layout ----------
+const needLoop = () => { const now = performance.now(); return (anim && now - anim.t0 < anim.dur) || (bloom && now - bloom.t0 < bloom.dur) || fx().breathe || trail || fx().pulse; };
+function kick() { if (rafOn) return; rafOn = true; requestAnimationFrame(function tick() { draw(); const now = performance.now(); if (anim && now - anim.t0 >= anim.dur) anim = null; if (bloom && now - bloom.t0 >= bloom.dur) bloom = null; if (needLoop()) requestAnimationFrame(tick); else rafOn = false; }); }
+function relayout() {
+  const prev = new Map(); root.each(n => prev.set(n.key, {x:n.x, y:n.y, r:n.r}));
+  const fk = focus.key, sk = sel && sel.key;
+  root = build(); index(); focus = nodeOf.get(fk) || root; sel = nodeOf.get(sk) || focus;
+  anim = {prev, t0:performance.now(), dur:Math.max(fx().dur, 400)};
+  T = fitT(focus); svg.call(zoom.transform, T); crumbs(); kick();
+}
+function crumbs() {
+  const el = document.getElementById("crumbs"); el.textContent = "";
+  focus.ancestors().reverse().forEach((n, i, a) => { const x = document.createElement("a"); x.textContent = n.data.area.label; x.onclick = () => { zoomTo(n); select(n); }; el.append(x); if (i < a.length - 1) el.append(" › "); });
+}
+svg.on("click", () => { if (focus.parent) { select(focus); zoomTo(focus.parent); } });
+window.addEventListener("keydown", e => {
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+  if ((e.key === "Escape" || e.key === "Backspace") && focus.parent) { e.preventDefault(); select(focus); zoomTo(focus.parent); }
+  else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && focus.parent) { const s = focus.parent.children, i = s.indexOf(focus); const n = s[(i + (e.key === "ArrowRight" ? 1 : s.length - 1)) % s.length]; select(n); zoomTo(n.children ? n : n.parent); }
+  else if (e.key === "Enter" && focus.children) { const n = (sel && sel.parent === focus && sel.children) ? sel : focus.children.find(c => c.children); if (n) { select(n); zoomTo(n); } }
+});
+
+// ---------- area panel ----------
 function leafMemories(n) { const out = new Set(); n.leaves().forEach(l => (l.data.area.memories || []).forEach(i => out.add(i))); return [...out]; }
 function select(n) {
-  const a = n.data.area, p = document.getElementById("panel");
-  const links = (linksOf.get(a.id) || []).sort((x, y) => y.w - x.w);
+  sel = n; const a = n.data.area, p = document.getElementById("panel");
+  const links = (linksOf.get(a.id) || []).slice().sort((x, y) => y.w - x.w);
   const mems = leafMemories(n);
   p.innerHTML = `<h2>${esc(a.label)}</h2>
     <div class="meta">${a.size} memories · depth ${a.depth} · coherence ${a.coherence}${a.overlap ? ` · ${a.overlap} shared with siblings` : ""}</div>
     ${a.keywords.length ? `<h3>Keywords</h3><div class="chips">${a.keywords.map(k => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
     ${a.entities.length ? `<h3>Entities</h3><div class="chips">${a.entities.map(([e, c]) => `<span>${esc(e)} ${c}</span>`).join("")}</div>` : ""}
-    ${links.length ? `<h3>Linked areas</h3><div class="chips">${links.map(l => `<a data-id="${l.other}" title="weight ${l.w}, ${l.shared} shared">${esc(byId.get(l.other).label)}</a>`).join("")}</div>` : ""}
+    ${links.length ? `<h3>Linked areas</h3><div class="chips">${links.map(l => `<a data-id="${esc(l.other)}" title="weight ${l.w}, ${l.shared} shared">${esc(byId.get(l.other).label)}</a>`).join("")}</div>` : ""}
     <h3>Memories${mems.length > 200 ? " (first 200)" : ""}</h3>
     ${mems.slice(0, 200).map(i => { const m = DATA.memories[i]; const also = m.areas.filter(x => x !== a.id);
       return `<div class="mem">${esc(m.text)}<br><small>${esc((m.date || "").slice(0, 10))} · ${esc(m.kind)}${also.length > (n.children ? 1 : 0) ? " · also in " + also.map(x => esc(byId.get(x).label)).join(", ") : ""}</small></div>`; }).join("")}`;
   p.querySelectorAll("a[data-id]").forEach(el => el.onclick = () => { const t = nodeOf.get(el.dataset.id); zoomTo(t.parent || t); select(t); });
+  draw();
 }
 document.getElementById("q").addEventListener("input", e => {
-  const q = e.target.value.trim().toLowerCase();
-  const hitAreas = new Set();
+  const q = e.target.value.trim().toLowerCase(); hits = new Set();
   if (q.length >= 2) {
-    DATA.memories.forEach(m => { if (m.text.toLowerCase().includes(q)) m.areas.forEach(id => { let n = nodeOf.get(id); while (n) { hitAreas.add(n.data.area.id); n = n.parent; } }); });
-    DATA.areas.forEach(a => { if (a.label.toLowerCase().includes(q)) hitAreas.add(a.id); });
+    DATA.memories.forEach(m => { if (m.text.toLowerCase().includes(q)) m.areas.forEach(id => { let n = nodeOf.get(id); while (n && n !== root) { hits.add(n); n = n.parent; } }); });
+    DATA.areas.forEach(a => { if (a.label.toLowerCase().includes(q)) { const n = nodeOf.get(a.id); if (n !== root) hits.add(n); } });
   }
-  circles.classed("hit", d => hitAreas.has(d.data.area.id) && d !== root);
+  if (fx().ripple && hits.size) ripple();
+  draw();
 });
-window.addEventListener("resize", () => { layout(); zoomView([focus.x, focus.y, focus.r * 2.1]); });
-zoomView([root.x, root.y, root.r * 2.1]); zoomTo(root); select(root);
+function ripple() {
+  const t = theme(), G = geom(performance.now());
+  [...hits].filter(n => n.parent === focus).slice(0, 40).forEach(n => { const g = G.get(n); gRipple.append("circle").attr("cx", g.sx).attr("cy", g.sy).attr("r", Math.max(4, g.sr)).attr("fill", "none").attr("stroke", t.hit).attr("stroke-width", 3)
+    .transition().duration(1100).ease(d3.easeCubicOut).attr("r", Math.max(4, g.sr) + 60).attr("stroke-opacity", 0).remove(); });
+}
+function playThought() {
+  let cur = (sel && sel !== root) ? sel : (focus.children || [root])[0]; const path = [cur], seen = new Set([cur.key]);
+  for (let i = 0; i < 6; i++) { const nx = (linksOf.get(cur.key) || []).filter(l => !seen.has(l.other)).sort((a, b) => b.w - a.w)[0]; if (!nx) break; cur = nodeOf.get(nx.other); path.push(cur); seen.add(cur.key); }
+  zoomTo(root); trail = {path, step:0}; kick();
+  const step = () => { if (!trail) return; setTry(`<b>Thought trail:</b> ${path.slice(0, trail.step + 1).map(n => esc(n.data.area.label)).join(" → ")}`); if (trail.step < path.length - 1) { trail.step++; setTimeout(step, fx().dur ? 800 : 300); } else setTimeout(() => { trail = null; draw(); }, 2500); };
+  step();
+}
+
+// ---------- tuning panel ----------
+const IDEAS = [
+ ["Bubble sizes", [
+  {nm:"Count", tag:"today", ds:"A big bubble means many memories.", pick:["size","count"]},
+  {nm:"Square root of count", ds:"Volume, compressed, so small areas stay visible.", pick:["size","root"]},
+  {nm:"Log of count", ds:"Even flatter: almost everything a similar size.", pick:["size","log"]},
+  {nm:"Equal siblings", ds:"Size means nothing; the map is a menu.", pick:["size","equal"]},
+  {nm:"Links (hub size)", ds:"Big means tied to many other areas.", pick:["size","links"]},
+  {nm:"Period", ds:"Only memories from the chosen years count.", pick:["size","period"], extra:"period"},
+  {nm:"Minimum size", ds:"Every bubble at least this share of the biggest.", range:["minSize",0,30,1,"%"], solo:{minSize:12}},
+  {nm:"Gap between bubbles", ds:"More air between siblings.", range:["pad",1,16,1,"px"], solo:{pad:10}},
+  {nm:"Overlap bridges", ds:"Linked sibling areas get a soft band between them.", tog:"overlap"}
+ ]],
+ ["Moving between layers", [
+  {nm:"Wheel and pinch zoom", ds:"Scroll to fly in and out; clicks still work.", sel:["nav",[["click","clicks (today)"],["wheel","wheel and pinch"]]], solo:{nav:"wheel", labelMode:"size"}},
+  {nm:"Peek inside", ds:"Hovering a bubble shows its children faintly.", tog:"peek", solo:{layers:"1"}},
+  {nm:"Layers shown at once", ds:"How many levels below the current one are drawn.", sel:["layers",[["all","all (today)"],["1","1"],["2","2"],["3","3"]]], solo:{layers:"2"}},
+  {nm:"Depth slider", ds:"Cut the whole map at one layer. 0 is off.", range:["cut",0,8,1,""], solo:{cut:2}},
+  {nm:"Keep the context", ds:"The level above stays visible, dimmed, its outline lit.", tog:"ctx", go:true},
+  {nm:"Fisheye rim", ds:"Areas outside the focus squeeze into a band at the edge.", tog:"fisheye", go:true},
+  {nm:"Trail", ds:"The rings you passed through glow.", tog:"trail", go:true},
+  {nm:"Keys", ds:"Esc goes up, arrows step to siblings, Enter goes in. Always on.", info:true}
+ ]],
+ ["Animations", [
+  {nm:"Zoom speed", ds:"How long each move takes.", range:["dur",0,2000,50,"ms"], solo:{dur:1400}},
+  {nm:"Easing", ds:"How a move starts and stops.", sel:["ease",[["soft","soft (today)"],["linear","linear"],["snappy","snappy"],["bouncy","bouncy"]]], solo:{ease:"bouncy", dur:900}},
+  {nm:"Children bloom", ds:"Children grow out of the parent's centre when you enter.", tog:"bloom"},
+  {nm:"Breathing", ds:"Bubbles swell gently; recent areas faster.", tog:"breathe"},
+  {nm:"Link pulse", ds:"Dots travel along the selected area's links.", tog:"pulse"},
+  {nm:"Ripple on search", ds:"Rings spread from every match.", tog:"ripple"},
+  {nm:"Thought trail", ds:"Areas light up along the strongest links from the selected one.", btn:"Play a thought"},
+  {nm:"Calm mode", ds:"Everything still, instant jumps.", tog:"calm"}
+ ]],
+ ["Colours", [
+  {nm:"By depth", tag:"today", ds:"Colour shows how deep a bubble is.", pick:["colour","depth"]},
+  {nm:"By family", ds:"Each top area keeps its own hue all the way down.", pick:["colour","family"]},
+  {nm:"By kind of memory", ds:"The most common kind in each area.", pick:["colour","kind"]},
+  {nm:"By age", ds:"Bright is recent, faded is old.", pick:["colour","age"]},
+  {nm:"Theme", ds:"Whole-map palettes.", sel:["theme",[["midnight","midnight (today)"],["nya","NYA"],["pastel","pastel"],["contrast","high contrast"],["daylight","daylight"]]], solo:{theme:"nya", colour:"family"}},
+  {nm:"Glow", ds:"Bubbles look lit from inside.", tog:"glow"},
+  {nm:"Colour-blind safe", ds:"A hue set readable with any colour vision.", tog:"cb", solo:{colour:"family"}}
+ ]],
+ ["Links", [
+  {nm:"Strength threshold", ds:"Hide links weaker than this.", range:["thresh",0,.9,.05,""], solo:{thresh:.4}},
+  {nm:"Links on hover", ds:"No links until you point at an area.", tog:"hoverLinks"},
+  {nm:"Across layers", ds:"Links leaving the current area run to the rim with a count.", tog:"reach", go:true},
+  {nm:"Line shape", ds:"Straight, curved, or bundled through the middle.", sel:["shape",[["straight","straight (today)"],["curved","curved"],["bundled","bundled"]]], solo:{shape:"curved"}},
+  {nm:"How strength shows", ds:"Thickness, brightness, both, or pulse speed.", sel:["intensity",[["both","both (today)"],["thickness","thickness"],["brightness","brightness"],["pulse","pulse speed"]]], solo:{intensity:"pulse"}}
+ ]],
+ ["Labels", [
+  {nm:"Label rule", ds:"Current layer only (today), or any bubble big enough.", sel:["labelMode",[["layer","current layer (today)"],["size","by screen size"]]], solo:{labelMode:"size", noOverlap:true}},
+  {nm:"Size needed for a label", ds:"How big a bubble must be before its name shows.", range:["labelMin",8,60,2,"px"], solo:{labelMode:"size", labelMin:14, noOverlap:true}},
+  {nm:"Words per label", ds:"One word, the name, or name plus key words and count.", sel:["words",[["name","name (today)"],["one","one word"],["more","name and key words"]]], solo:{words:"more", labelMode:"size", noOverlap:true}},
+  {nm:"Names on the rim", ds:"Big parents write their name along their top edge.", tog:"rim", solo:{labelMode:"size", noOverlap:true}},
+  {nm:"No overlaps", ds:"Smaller labels hide when they would collide.", tog:"noOverlap", solo:{labelMode:"size", labelMin:12}},
+  {nm:"Emphasis", ds:"Selected and most recent areas get bolder labels.", tog:"emphasis", solo:{labelMode:"size", noOverlap:true}}
+ ]]
+];
+const ALL = []; let rid = 0;
+function setTry(h) { document.getElementById("try").innerHTML = h ? `<span>${h}</span>` : ""; }
+function ctlHTML(it) {
+  if (it.pick) return `<label><input type="radio" name="${it.pick[0]}" data-pick="${it.pick[0]}" value="${it.pick[1]}"> use</label>` + (it.extra === "period" ? ` <select data-k="yFrom">${YEARS.map(y => `<option>${y}</option>`).join("")}</select> to <select data-k="yTo">${YEARS.map(y => `<option>${y}</option>`).join("")}</select>` : "");
+  if (it.tog) return `<label><input type="checkbox" data-tog="${it.tog}"> on</label>`;
+  if (it.range) return `<input type="range" data-k="${it.range[0]}" min="${it.range[1]}" max="${it.range[2]}" step="${it.range[3]}"><span class="val" data-v="${it.range[0]}"></span>`;
+  if (it.sel) return `<select data-k="${it.sel[0]}">${it.sel[1].map(o => `<option value="${o[0]}">${o[1]}</option>`).join("")}</select>`;
+  if (it.btn) return `<button class="act" data-play>${it.btn}</button>`;
+  return "";
+}
+document.getElementById("ideas").innerHTML = IDEAS.map(([sec, items], si) => `<details ${si === 0 ? "open" : ""}><summary>${sec}</summary>${items.map(it => { it.id = "i" + rid++; ALL.push(it); return `<div class="row" data-id="${it.id}"><div class="nm">${esc(it.nm)}${it.tag ? `<span class="tag">${it.tag}</span>` : ""}</div>${it.info ? "<span></span>" : `<button class="solo" data-solo="${it.id}" aria-label="Show ${esc(it.nm)} alone">Solo</button>`}<div class="ds">${esc(it.ds)}</div><div class="ct">${ctlHTML(it)}</div></div>`; }).join("")}</details>`).join("");
+function syncPanel() {
+  document.querySelectorAll("[data-pick]").forEach(el => el.checked = S[el.dataset.pick] === el.value);
+  document.querySelectorAll("[data-tog]").forEach(el => el.checked = !!S[el.dataset.tog]);
+  document.querySelectorAll("[data-k]").forEach(el => { if (document.activeElement !== el) el.value = S[el.dataset.k]; });
+  document.querySelectorAll("[data-v]").forEach(el => { const it = ALL.find(i => i.range && i.range[0] === el.dataset.v); el.textContent = el.dataset.v === "cut" && !S.cut ? "off" : S[el.dataset.v] + it.range[4]; });
+}
+function apply(changed) { save(); if (changed.some(k => LAYOUT_KEYS.includes(k))) relayout(); else { kick(); draw(); } syncPanel(); }
+function setS(o) { const ch = Object.keys(o).filter(k => S[k] !== o[k]); Object.assign(S, o); return ch; }
+const live = it => { document.querySelectorAll(".row").forEach(r => r.classList.toggle("live", r.dataset.id === it.id)); setTry(`<b>${esc(it.nm)}:</b> ${esc(it.ds)}`); };
+function solo(it) {
+  const prev = Object.keys(BASE).filter(k => S[k] !== BASE[k]);
+  S = {...BASE}; const o = {...(it.solo || {})};
+  if (it.pick) o[it.pick[0]] = it.pick[1];
+  if (it.tog) o[it.tog] = true;
+  Object.assign(S, o); trail = null;
+  apply([...prev, ...Object.keys(o)]);
+  if (it.go) { const t = (root.children || []).find(c => c.children) || root; select(t); zoomTo(t); } else if (!it.btn) { zoomTo(root, true); select(root); }
+  if (it.btn) playThought();
+  live(it);
+}
+const ideas = document.getElementById("ideas"), rowIt = el => ALL.find(i => i.id === el.closest(".row").dataset.id);
+ideas.addEventListener("click", e => { const b = e.target.closest("[data-solo]"); if (b) solo(ALL.find(i => i.id === b.dataset.solo)); if (e.target.closest("[data-play]")) { live(rowIt(e.target)); playThought(); } });
+ideas.addEventListener("change", e => {
+  const el = e.target, it = rowIt(el); let ch = [];
+  if (el.dataset.pick) ch = setS({[el.dataset.pick]: el.value});
+  else if (el.dataset.tog) ch = setS({[el.dataset.tog]: el.checked});
+  else if (el.dataset.k) ch = setS({[el.dataset.k]: el.type === "range" || el.dataset.k === "yFrom" || el.dataset.k === "yTo" ? +el.value : el.value});
+  if (it) live(it);
+  apply(ch);
+});
+ideas.addEventListener("input", e => { if (e.target.type !== "range") return; const k = e.target.dataset.k; setS({[k]: +e.target.value}); syncPanel(); if (!LAYOUT_KEYS.includes(k)) { kick(); draw(); } });
+document.getElementById("reset").onclick = () => { const ch = Object.keys(S).filter(k => S[k] !== BASE[k]); S = {...BASE}; trail = null; apply(ch); zoomTo(root, true); select(root); document.querySelectorAll(".row").forEach(r => r.classList.remove("live")); setTry(""); };
+document.getElementById("copy").onclick = async () => {
+  const diff = Object.keys(S).filter(k => S[k] !== BASE[k]).map(k => `${k}: ${S[k]}`);
+  const txt = "My map look:\n" + (diff.length ? diff.join("\n") : "today's look, nothing changed");
+  const box = document.getElementById("copybox"); box.value = txt;
+  try { await navigator.clipboard.writeText(txt); document.getElementById("copy").textContent = "Copied"; box.style.display = "none"; }
+  catch (e) { box.style.display = "block"; box.select(); }
+};
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.getElementById("panel").hidden = b.dataset.tab !== "panel"; document.getElementById("tune").hidden = b.dataset.tab !== "tune";
+});
+
+// ---------- start ----------
+new ResizeObserver(() => { resize(); T = fitT(focus); svg.call(zoom.transform, T); draw(); }).observe(document.getElementById("map"));
+if (matchMedia("(prefers-reduced-motion: reduce)").matches) BASE.calm = true;
+resize(); syncPanel(); crumbs(); svg.call(zoom.transform, fitT(root)); select(root);
+}
 </script>
 </body>
 </html>
