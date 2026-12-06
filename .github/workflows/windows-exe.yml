@@ -34,9 +34,11 @@ jobs:
         run: >
           pyinstaller --onefile --name ReplicNYAinator
           --collect-all replicnyainator --collect-submodules sklearn
-          --noconfirm packaging/launcher.py
+          --icon packaging/nya.ico --noconfirm packaging/launcher.py
       - name: Check the .exe starts
         run: dist\ReplicNYAinator.exe --selftest
+      - name: Click through the .exe (fake export, demo mode, demo map)
+        run: python packaging/smoke_test.py dist\ReplicNYAinator.exe
       - name: Publish to the ui-latest release
         env:
           GH_TOKEN: ${{ github.token }}

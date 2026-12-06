@@ -5,85 +5,155 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ReplicNYAinator</title>
 <style>
-  :root { --bg:#16151c; --panel:#1f1d28; --line:#2f2c3b; --text:#ecebf3; --dim:#9a97ab; --accent:#c79bff; --ok:#7fd6a4; --warn:#ffb86b; --bad:#ff7b8a; }
+  :root { --bg:#17121f; --bg2:#1d1628; --panel:#231b31; --line:#3a2d4f; --text:#f6eefc; --dim:#b3a3c7;
+          --accent:#ff8fd2; --accent2:#c3a1ff; --ok:#8fe3b8; --warn:#ffcf7a; --bad:#ff8a9b; }
   * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
-  header { display:flex; align-items:center; gap:24px; padding:14px 24px; border-bottom:1px solid var(--line); }
-  header h1 { font-size:16px; margin:0; font-weight:600; }
-  header h1 span { color:var(--accent); }
-  nav button { background:none; border:0; color:var(--dim); font:inherit; padding:6px 10px; border-radius:6px; cursor:pointer; }
-  nav button.on { color:var(--text); background:var(--panel); }
-  main { padding:20px 24px; max-width:1200px; }
-  section { display:none; } section.on { display:block; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  body { margin:0; font:14px/1.5 "Nunito", "Segoe UI Rounded", "Segoe UI", system-ui, sans-serif; color:var(--text);
+         background: radial-gradient(1200px 600px at 90% -10%, #3a1f4a 0%, transparent 60%),
+                     radial-gradient(900px 500px at -10% 110%, #2a1d48 0%, transparent 60%), var(--bg); min-height:100vh; }
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; opacity:.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23ff8fd2'%3E%3Cellipse cx='30' cy='38' rx='9' ry='7'/%3E%3Ccircle cx='20' cy='27' r='3.6'/%3E%3Ccircle cx='27' cy='22' r='3.6'/%3E%3Ccircle cx='35' cy='22' r='3.6'/%3E%3Ccircle cx='41' cy='28' r='3.6'/%3E%3Cellipse cx='88' cy='94' rx='9' ry='7'/%3E%3Ccircle cx='78' cy='83' r='3.6'/%3E%3Ccircle cx='85' cy='78' r='3.6'/%3E%3Ccircle cx='93' cy='78' r='3.6'/%3E%3Ccircle cx='99' cy='84' r='3.6'/%3E%3C/g%3E%3C/svg%3E"); }
+  header { display:flex; align-items:center; gap:20px; padding:14px 24px; border-bottom:1px solid var(--line); background:rgba(23,18,31,.7); backdrop-filter:blur(6px); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+  .logo { display:flex; align-items:center; gap:10px; }
+  .logo svg { width:34px; height:34px; }
+  .logo:hover svg { animation: wiggle .5s ease-in-out; }
+  @keyframes wiggle { 0%,100% { transform:rotate(0) } 25% { transform:rotate(-8deg) } 75% { transform:rotate(8deg) } }
+  header h1 { font-size:18px; margin:0; font-weight:800; letter-spacing:.01em; }
+  header h1 span { background:linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  header .sub { color:var(--dim); font-size:12px; display:block; font-weight:600; }
+  nav { display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { background:none; border:0; color:var(--dim); font:inherit; font-weight:700; padding:7px 12px; border-radius:99px; cursor:pointer; transition:.15s; }
+  nav button:hover { color:var(--text); background:var(--bg2); }
+  nav button.on { color:#2a1230; background:linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .demo-pill { margin-left:auto; display:flex; gap:8px; align-items:center; }
+  .banner { display:none; margin:14px 24px 0; padding:10px 14px; border-radius:12px; background:#3a2440; border:1px dashed var(--accent); color:var(--text); }
+  .banner.on { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  main { padding:20px 24px 60px; max-width:1200px; }
+  section { display:none; } section.on { display:block; animation: pop .2s ease-out; }
+  @keyframes pop { from { opacity:0; transform:translateY(4px) } to { opacity:1; transform:none } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:16px; box-shadow:0 6px 24px rgba(0,0,0,.25); }
+  .card h2 { margin:0 0 10px; font-size:15px; font-weight:800; }
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  input[type=text], input[type=number] { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 9px; font:inherit; }
+  input[type=text], input[type=number] { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 11px; font:inherit; outline:none; transition:.15s; }
+  input[type=text]:focus, input[type=number]:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(255,143,210,.18); }
   input.path { flex:1; min-width:320px; }
   input[type=number] { width:80px; }
-  button.b { background:var(--line); color:var(--text); border:0; border-radius:6px; padding:7px 12px; font:inherit; cursor:pointer; }
-  button.b.main { background:var(--accent); color:#1a1225; font-weight:600; }
-  button.b.small { padding:3px 8px; font-size:12px; }
-  button.b.danger { background:#4a2530; color:#ffc4cc; }
-  button.b:disabled { opacity:.5; cursor:wait; }
+  button.b { background:var(--line); color:var(--text); border:0; border-radius:99px; padding:8px 15px; font:inherit; font-weight:700; cursor:pointer; transition:transform .1s, filter .15s; }
+  button.b:hover { filter:brightness(1.15); transform:translateY(-1px); }
+  button.b:active { transform:translateY(1px) scale(.98); }
+  button.b.main { background:linear-gradient(90deg, var(--accent), var(--accent2)); color:#2a1230; }
+  button.b.small { padding:4px 10px; font-size:12px; }
+  button.b.danger { background:#4a2335; color:#ffc4d2; }
+  button.b:disabled { opacity:.55; cursor:wait; transform:none; }
   label { color:var(--dim); display:inline-flex; gap:6px; align-items:center; }
   table { width:100%; border-collapse:collapse; }
-  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
-  th { color:var(--dim); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.04em; cursor:pointer; user-select:none; }
+  th, td { text-align:left; padding:8px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr:hover td { background:rgba(255,143,210,.04); }
+  th { color:var(--dim); font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.05em; cursor:pointer; user-select:none; }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
-  .tag { display:inline-block; padding:1px 7px; border-radius:99px; font-size:12px; background:var(--line); color:var(--dim); margin:1px 3px 1px 0; }
-  .tag.clone { background:#3b2a55; color:var(--accent); }
+  .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; background:var(--line); color:var(--dim); margin:1px 3px 1px 0; }
+  .tag.clone { background:#4a2650; color:var(--accent); }
   .tag x { cursor:pointer; margin-left:4px; color:var(--bad); }
   .stats { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px; }
-  .stat { background:var(--bg); border-radius:8px; padding:10px 12px; }
-  .stat b { display:block; font-size:20px; font-variant-numeric:tabular-nums; }
+  .stat { background:var(--bg2); border-radius:12px; padding:10px 12px; border:1px solid var(--line); }
+  .stat b { display:block; font-size:22px; font-variant-numeric:tabular-nums; color:var(--accent); }
   .stat span { color:var(--dim); font-size:12px; }
   .msg { margin-top:10px; color:var(--dim); white-space:pre-wrap; }
   .msg.err { color:var(--bad); } .msg.ok { color:var(--ok); }
   .hint { color:var(--dim); font-size:13px; margin:6px 0 0; }
   .filter { margin-bottom:10px; }
   .mono { font-family:ui-monospace, Consolas, monospace; font-size:12px; color:var(--dim); }
-  input[type=checkbox] { accent-color:var(--accent); }
+  input[type=checkbox] { accent-color:var(--accent); width:16px; height:16px; }
+  .steps { margin:4px 0 0; padding-left:22px; color:var(--dim); }
+  .steps li { margin:3px 0; } .steps b { color:var(--text); }
+  .check { font-size:13px; margin-top:8px; min-height:20px; }
+  .check.ok { color:var(--ok); } .check.bad { color:var(--warn); }
+  .empty { text-align:center; padding:34px 10px; color:var(--dim); }
+  .empty .kao { font-size:30px; color:var(--accent); display:block; margin-bottom:8px; }
+  .empty .b { margin-top:12px; }
+  .paws { display:inline-block; }
+  .paws i { display:inline-block; font-style:normal; animation: hop 1s infinite; opacity:.3; }
+  .paws i:nth-child(2) { animation-delay:.2s } .paws i:nth-child(3) { animation-delay:.4s }
+  @keyframes hop { 0%,100% { opacity:.25; transform:none } 50% { opacity:1; transform:translateY(-3px) } }
+  details summary { cursor:pointer; color:var(--dim); font-weight:700; }
+  details[open] summary { margin-bottom:8px; }
+  footer { color:var(--dim); text-align:center; font-size:12px; padding:10px 0 30px; opacity:.7; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Replic<span>NYA</span>inator</h1>
+  <div class="logo" title="nya~">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#ff8fd2"/><stop offset="1" stop-color="#c3a1ff"/></linearGradient></defs>
+      <path d="M10 26 L14 6 L28 18 Q32 17 36 18 L50 6 L54 26 Q58 34 54 44 Q46 58 32 58 Q18 58 10 44 Q6 34 10 26Z" fill="url(#g)"/>
+      <path d="M16 20 L17 12 L24 18Z M48 20 L47 12 L40 18Z" fill="#ffd6ef"/>
+      <ellipse cx="23" cy="36" rx="3.2" ry="4.2" fill="#2a1230"/><ellipse cx="41" cy="36" rx="3.2" ry="4.2" fill="#2a1230"/>
+      <circle cx="24" cy="34.5" r="1.1" fill="#fff"/><circle cx="42" cy="34.5" r="1.1" fill="#fff"/>
+      <path d="M30 42 L34 42 L32 44Z" fill="#2a1230"/>
+      <path d="M32 44 Q29 48 26 46 M32 44 Q35 48 38 46" stroke="#2a1230" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <path d="M6 40 L16 41 M6 45 L16 44 M58 40 L48 41 M58 45 L48 44" stroke="#2a1230" stroke-width="1.3" stroke-linecap="round" opacity=".6"/>
+    </svg>
+    <div><h1>Replic<span>NYA</span>inator</h1><span class="sub">your clone's memory den ฅ^•ﻌ•^ฅ</span></div>
+  </div>
   <nav id="nav">
-    <button data-tab="import" class="on">Import</button>
-    <button data-tab="chats">Chats</button>
-    <button data-tab="bots">Bots</button>
-    <button data-tab="people">People</button>
-    <button data-tab="excluded">Excluded</button>
-    <button data-tab="mindmap">Mind map</button>
+    <button data-tab="import" class="on">📥 Import</button>
+    <button data-tab="chats">💬 Chats</button>
+    <button data-tab="bots">🤖 Bots</button>
+    <button data-tab="people">🐾 People</button>
+    <button data-tab="excluded">🙈 Excluded</button>
+    <button data-tab="mindmap">🧠 Mind map</button>
   </nav>
+  <div class="demo-pill"><button class="b small" id="demoBtn" title="Play with fake chats; your real data isn't touched">✨ Try with fake chats</button></div>
 </header>
+<div class="banner" id="banner">
+  <span>🧸 <b>Demo mode</b>: you're playing with fake chats nya~ Nothing here is real and your own store isn't touched.</span>
+  <button class="b small main" id="demoOff">Back to my real chats</button>
+</div>
 <main>
   <section id="import" class="on">
     <div class="card">
+      <h2>1 · Get your Telegram export</h2>
+      <details id="howto" open>
+        <summary>How to export from Telegram Desktop (takes a few minutes)</summary>
+        <ol class="steps">
+          <li>Open <b>Telegram Desktop</b> → <b>Settings</b> → <b>Advanced</b> → <b>Export Telegram data</b>.</li>
+          <li>Tick <b>Account information</b>, <b>Personal chats</b>, <b>Bot chats</b>, <b>Private groups</b> and <b>Public groups</b>.</li>
+          <li>Untick both <b>channel</b> boxes and every media box (photos come later, from your Syncthing folder).</li>
+          <li>Leave "Only my messages" off. Format: <b>Machine-readable JSON</b>. Press <b>Export</b> and wait for Telegram to finish.</li>
+          <li>Telegram shows the folder it made, called <span class="mono">DataExport_…</span>. Pick that folder below.</li>
+        </ol>
+      </details>
+    </div>
+    <div class="card">
+      <h2>2 · Pick the folder and import</h2>
       <div class="row">
-        <input class="path" id="path" type="text" placeholder="Telegram export folder, e.g. C:\Users\you\Downloads\Telegram Desktop\DataExport_2026-12-05">
-        <button class="b" id="pick">Browse…</button>
+        <input class="path" id="path" type="text" placeholder="the DataExport_… folder, e.g. C:\Users\you\Downloads\Telegram Desktop\DataExport_2026-12-05">
+        <button class="b" id="pick">📂 Browse…</button>
       </div>
+      <div class="check" id="pathCheck"></div>
       <div class="row" style="margin-top:12px">
-        <label>Group context <input type="number" id="group_context" value="20" min="0"></label>
-        <label>Min. own messages <input type="number" id="min_own" value="1" min="1"></label>
-        <label><input type="checkbox" id="skip_bots"> Skip bot chats</label>
-        <label><input type="checkbox" id="keep_forward_text"> Keep forwarded text</label>
-        <label>Your user id <input type="text" id="self_id" placeholder="single-chat exports only" style="width:170px"></label>
+        <button class="b" id="dry">🔍 Count first (changes nothing)</button>
+        <button class="b main" id="go">📥 Import nya!</button>
       </div>
-      <div class="row" style="margin-top:12px">
-        <button class="b" id="dry">Count only (dry run)</button>
-        <button class="b main" id="go">Import</button>
-      </div>
-      <p class="hint">Channels are never imported, and neither is any chat you never wrote in. Running an import again only adds new messages.</p>
+      <details style="margin-top:14px">
+        <summary>Settings (the defaults are fine)</summary>
+        <div class="row">
+          <label title="In groups, how many messages before each of yours are kept as context">Group context <input type="number" id="group_context" value="20" min="0"></label>
+          <label title="Chats where you wrote fewer messages than this are skipped">Min. own messages <input type="number" id="min_own" value="1" min="1"></label>
+          <label><input type="checkbox" id="skip_bots"> Skip bot chats</label>
+          <label><input type="checkbox" id="keep_forward_text"> Keep forwarded text</label>
+          <label>Your user id <input type="text" id="self_id" placeholder="only for single-chat exports" style="width:190px"></label>
+        </div>
+      </details>
+      <p class="hint">Channels are never imported, and neither is any chat you never wrote in. Importing again later only adds new messages.</p>
       <div id="importOut" class="msg"></div>
     </div>
-    <div class="card"><div class="stats" id="stats"></div></div>
+    <div class="card"><h2>What's in your den</h2><div class="stats" id="stats"></div><div id="storeLine" class="hint mono"></div></div>
   </section>
 
   <section id="chats">
     <div class="card">
-      <input type="text" class="filter" id="chatFilter" placeholder="Filter by name or kind">
+      <input type="text" class="filter" id="chatFilter" placeholder="🔎 filter by name or kind">
       <table id="chatTable"></table>
     </div>
   </section>
@@ -98,7 +168,7 @@
   <section id="people">
     <div class="card">
       <div class="row filter">
-        <input type="text" id="peopleFilter" placeholder="Filter by name, id or circle">
+        <input type="text" id="peopleFilter" placeholder="🔎 filter by name, id or circle">
         <span class="hint" style="margin:0">Same person twice? Tick both and merge: the first ticked id is kept, the other keeps pointing to it.</span>
         <button class="b" id="merge" disabled>Merge ticked</button>
       </div>
@@ -135,6 +205,7 @@
     </div>
   </section>
 </main>
+<footer>made with 💗 and many nyas · everything stays on this PC</footer>
 <script>
 const TOKEN = "__TOKEN__";
 const $ = (id) => document.getElementById(id);
@@ -147,6 +218,16 @@ async function api(path, body) {
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
 }
+const KAO = ["(=^･ω･^=)", "ฅ^•ﻌ•^ฅ", "(=①ω①=)", "(^・ω・^ )", "=^..^=", "(ﾐΦ ﻌ Φﾐ)"];
+const kao = () => KAO[Math.floor(Math.random() * KAO.length)];
+const paws = () => el("span", { className: "paws" }, el("i", { textContent: "🐾" }), el("i", { textContent: "🐾" }), el("i", { textContent: "🐾" }));
+function say(box, text, cls = "", withPaws = false) { box.className = "msg " + cls; box.replaceChildren(document.createTextNode(text + (withPaws ? " " : ""))); if (withPaws) box.append(paws()); }
+function empty(t, text, action) {
+  const d = el("div", { className: "empty" }, el("span", { className: "kao", textContent: kao() }), el("div", { textContent: text }));
+  if (action) { const b = el("button", { className: "b main", textContent: action.label }); b.onclick = action.run; d.append(b); }
+  t.replaceChildren(t.tagName === "TABLE" ? el("tr", {}, el("td", { colSpan: 9 }, d)) : d);
+}
+const goImport = { label: "📥 Go to Import", run: () => document.querySelector('nav button[data-tab=import]').click() };
 const day = (u) => u ? new Date(u * 1000).toISOString().slice(0, 10) : "";
 const nice = (k) => k.replace(/_/g, " ");
 
@@ -174,25 +255,58 @@ function table(t, cols, rows, sortState) {
 }
 
 // ---- tabs ----
+let currentTab = "import";
+const loaders = () => ({ import: loadStats, chats: loadChats, bots: loadBots, people: loadPeople, excluded: loadExcluded, mindmap: loadMaps });
 $("nav").onclick = (e) => {
-  const tab = e.target.dataset.tab; if (!tab) return;
+  const tab = e.target.closest("button")?.dataset.tab; if (!tab) return; currentTab = tab;
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === tab));
-  ({ import: loadStats, chats: loadChats, bots: loadBots, people: loadPeople, excluded: loadExcluded, mindmap: loadMaps })[tab]();
+  loaders()[tab]();
 };
+
+// ---- demo mode ----
+async function showMode(m) {
+  $("banner").classList.toggle("on", m.demo);
+  $("demoBtn").style.display = m.demo ? "none" : "";
+  $("storeLine").textContent = (m.demo ? "demo store: " : "your store: ") + m.store;
+  if (m.demo && m.fake_export) { $("path").value = m.fake_export; checkPath(); }
+  if (!m.demo) { $("path").value = localStorage.getItem("replic.path") || ""; checkPath(); }
+}
+$("demoBtn").onclick = async () => {
+  $("demoBtn").disabled = true; $("demoBtn").textContent = "making fake chats…";
+  try { await showMode(await api("/api/mode", { demo: true })); loaders()[currentTab](); }
+  finally { $("demoBtn").disabled = false; $("demoBtn").textContent = "✨ Try with fake chats"; }
+};
+$("demoOff").onclick = async () => { await showMode(await api("/api/mode", { demo: false })); loaders()[currentTab](); };
+const demoAction = { label: "✨ Try with fake chats", run: () => $("demoBtn").click() };
 
 // ---- import ----
 async function loadStats() {
   const s = await api("/api/stats");
   const box = $("stats"); box.replaceChildren();
+  if (!s.messages_total) { box.style.display = "block"; empty(box, "Your den is empty so far. Import your Telegram export above, or play with fake chats first.", demoAction); return; }
+  box.style.display = "";
   const add = (k, v) => box.append(el("div", { className: "stat" }, el("b", { textContent: v }), el("span", { textContent: nice(k) })));
   for (const [k, v] of Object.entries(s)) {
-    if (typeof v === "object") for (const [k2, v2] of Object.entries(v)) add(`${k2} (${k.replace(/_by_.*|_/g, " ").trim()})`, v2);
+    if (typeof v === "object") for (const [k2, v2] of Object.entries(v)) add(k === "conversations_by_kind" ? `${k2} chats` : k === "messages_by_platform" ? `${k2} messages` : `${k2} (${nice(k)})`, v2);
     else add(k, v);
   }
 }
+function summary(r, dry) {
+  const c = r.counts || {}, sk = r.skipped_chats || {};
+  const kept = Object.entries(c).filter(([k]) => k.startsWith("chats_kept_")).reduce((a, [, v]) => a + v, 0);
+  let line = `${dry ? "Would keep" : "Kept"} ${c.messages_kept || 0} messages from ${kept} chats (${c.messages_kept_alice || 0} of them yours).`;
+  if (!dry) line += c.messages_new ? ` ${c.messages_new} were new.` : " Nothing new, you already had all of them.";
+  const skips = [];
+  if (sk.channel) skips.push(`${sk.channel} channels`);
+  if (sk.never_wrote) skips.push(`${sk.never_wrote} chats you never wrote in`);
+  if (sk.bot) skips.push(`${sk.bot} bot chats`);
+  if (sk.excluded_by_you) skips.push(`${sk.excluded_by_you} you excluded`);
+  if (skips.length) line += ` Skipped ${skips.join(", ")}.`;
+  return line;
+}
 async function runImport(dry) {
-  const out = $("importOut"); out.className = "msg"; out.textContent = dry ? "Counting…" : "Importing…";
+  const out = $("importOut"); say(out, dry ? "nyaa~ counting" : "nyaa~ importing, this can take a minute", "", true);
   $("go").disabled = $("dry").disabled = true;
   try {
     const r = await api("/api/import", {
@@ -205,19 +319,30 @@ async function runImport(dry) {
       lines.push(nice(sect) + ":");
       for (const [k, v] of Object.entries(obj)) lines.push(`   ${nice(k)}: ${v}`);
     }
-    out.className = "msg ok"; out.textContent = (dry ? "Dry run, nothing written.\n" : "Done.\n") + lines.join("\n");
-    localStorage.setItem("replic.path", $("path").value);
+    say(out, (dry ? `Counted! ${kao()} Nothing was written yet.\n` : `Done nya! ${kao()}\n`) + summary(r, dry)
+      + (dry ? "\nLooks right? Press 📥 Import nya!" : "\nNext: peek at 💬 Chats, mark your clone bots in 🤖 Bots, sort people into circles in 🐾 People.")
+, "ok");
+    out.append(el("details", {}, el("summary", { textContent: "all the numbers" }), el("div", { className: "mono", textContent: lines.join("\n") })));
+    if (!$("banner").classList.contains("on")) localStorage.setItem("replic.path", $("path").value);
     loadStats();
-  } catch (e) { out.className = "msg err"; out.textContent = e.message; }
+  } catch (e) { say(out, "Oh no (=ＴェＴ=) " + e.message, "err"); }
   finally { $("go").disabled = $("dry").disabled = false; }
 }
 $("dry").onclick = () => runImport(true);
 $("go").onclick = () => runImport(false);
 $("pick").onclick = async () => {
-  try { const r = await api("/api/pick-folder", {}); if (r.path) $("path").value = r.path; else $("importOut").textContent = "No folder dialog here; paste the path instead."; }
-  catch (e) { $("importOut").textContent = e.message; }
+  try { const r = await api("/api/pick-folder", {}); if (r.path) { $("path").value = r.path; checkPath(); } else say($("importOut"), "No folder picked. You can also paste the path."); }
+  catch (e) { say($("importOut"), e.message, "err"); }
 };
-$("path").value = localStorage.getItem("replic.path") || "";
+let checkTimer;
+async function checkPath() {
+  const box = $("pathCheck");
+  if (!$("path").value.trim()) { box.className = "check"; box.textContent = "Pick the folder Telegram made, or paste its path."; return; }
+  try { const r = await api("/api/check-path", { path: $("path").value });
+    box.className = "check " + (r.ok ? "ok" : "bad"); box.textContent = (r.ok ? "✅ " : "⚠️ ") + r.say; }
+  catch (e) { box.className = "check bad"; box.textContent = e.message; }
+}
+$("path").oninput = () => { clearTimeout(checkTimer); checkTimer = setTimeout(checkPath, 300); };
 
 // ---- chats ----
 let chats = []; const chatSort = { i: 4, dir: -1, redraw: drawChats };
@@ -237,6 +362,8 @@ function drawChats() {
         b.onclick = async () => { if (!confirm("Exclude this chat for good? What was imported from it is deleted.")) return;
           await api("/api/exclude", { conv_id: r.conv_id }); loadChats(); }; return b; } },
   ], rows, chatSort);
+  if (!chats.length) empty($("chatTable"), "No chats yet nya~ Import your Telegram export first.", goImport);
+  else if (!rows.length) empty($("chatTable"), "Nothing matches that filter.");
 }
 $("chatFilter").oninput = drawChats;
 
@@ -254,7 +381,7 @@ async function loadBots() {
         const b = el("button", { className: "b small", textContent: isClone ? "Make ordinary bot" : "Mark as my clone" });
         b.onclick = async () => { await api("/api/bot", { bot: r.conv_id, role: isClone ? null : "clone" }); loadBots(); }; return b; } },
   ], rows, botSort);
-  if (!rows.length) $("botTable").replaceChildren(el("tr", {}, el("td", { textContent: "No bot chats imported yet." })));
+  if (!rows.length) empty($("botTable"), "No bot chats yet. They show up here after an import (Zephir too!).", goImport);
 }
 
 // ---- people ----
@@ -280,6 +407,8 @@ function drawPeople() {
         inp.onkeydown = async (e) => { if (e.key === "Enter" && inp.value.trim()) { await api("/api/circle", { contact_id: r.contact_id, circle: inp.value }); loadPeople(); } };
         wrap.append(inp); return wrap; } },
   ], rows, peopleSort);
+  if (!people.length) empty($("peopleTable"), "No people yet. Everyone you chat with gets a fake id here after an import.", goImport);
+  else if (!rows.length) empty($("peopleTable"), "Nobody matches that filter.");
   const all = [...new Set(people.flatMap(p => p.circles).concat(["family", "close friends", "friends", "online friends", "school", "work", "strangers"]))];
   let dl = $("circleList"); if (!dl) { dl = el("datalist", { id: "circleList" }); document.body.append(dl); }
   dl.replaceChildren(...all.map(c => el("option", { value: c })));
@@ -300,7 +429,7 @@ async function loadExcluded() {
     { label: "", render: r => { const b = el("button", { className: "b small", textContent: "Allow again" });
         b.onclick = async () => { await api("/api/unexclude", { conv_id: r.conv_id }); loadExcluded(); }; return b; } },
   ], rows, { i: 1, dir: -1, redraw: loadExcluded });
-  if (!rows.length) $("exTable").replaceChildren(el("tr", {}, el("td", { textContent: "Nothing excluded." })));
+  if (!rows.length) empty($("exTable"), "Nothing excluded. Use the Exclude button in 💬 Chats to drop a chat for good.");
 }
 
 // ---- mind map ----
@@ -316,7 +445,7 @@ async function loadMaps() {
     { label: "Size", render: r => mapStats(r.stats) },
     { label: "", render: r => { const b = el("button", { className: "b small", textContent: "Open" }); b.onclick = () => openMap(r.name); return b; } },
   ], rows, { i: 1, dir: -1, redraw: loadMaps });
-  if (!rows.length) $("mmMapTable").replaceChildren(el("tr", {}, el("td", { textContent: "No maps yet. Build the demo, or a real bank above." })));
+  if (!rows.length) empty($("mmMapTable"), "No maps yet. Build the demo map, or one from a real bank above.");
   $("mmDsn").value = $("mmDsn").value || localStorage.getItem("replic.dsn") || "";
 }
 async function busy(btn, label, fn) {
@@ -324,7 +453,7 @@ async function busy(btn, label, fn) {
   try { await fn(); } catch (e) { mmSay(e.message, "err"); } finally { btn.disabled = false; btn.textContent = old; }
 }
 $("mmDemo").onclick = () => busy($("mmDemo"), "Building…", async () => {
-  mmSay("Building the demo map…");
+  mmSay("nyaa~ building the demo map");
   const r = await api("/api/mindmap/demo", {});
   mmSay("Demo map built: " + mapStats(r.stats), "ok"); await loadMaps(); openMap(r.name);
 });
@@ -347,6 +476,7 @@ $("mmBanks").onclick = () => busy($("mmBanks"), "Looking…", async () => {
   ], rows, { i: 1, dir: -1, redraw: () => {} });
 });
 
+api("/api/mode").then(showMode).catch(() => {});
 loadStats();
 </script>
 </body>

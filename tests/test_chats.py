@@ -238,6 +238,11 @@ def test_ui_api_needs_token_and_local_host(tmp_path):
         people = call("/api/contacts")[1]
         assert any(p["circles"] == ["family"] for p in people)
         assert call("/api/import", {"path": str(tmp_path / "nope")})[0] == 400
+        assert call("/api/check-path", {"path": str(tmp_path / "export")})[1]["ok"]
+        assert not call("/api/check-path", {"path": str(tmp_path / "nope")})[1]["ok"]
+        assert call("/api/mode", {"demo": True})[1]["demo"]
+        assert call("/api/stats")[1]["messages_by_clone"] > 0
+        assert not call("/api/mode", {"demo": False})[1]["demo"]
         with urllib.request.urlopen(base + "/") as r:
             assert b"tok" in r.read()
     finally:
