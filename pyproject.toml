@@ -18,6 +18,7 @@ replic = "replicnyainator.cli:main"
 mindmap = "replicnyainator.plugins.mindmap:plugin"
 chats = "replicnyainator.plugins.chats:plugin"
 bank = "replicnyainator.plugins.bank:plugin"
+hermes = "replicnyainator.plugins.hermes:plugin"
 
 [build-system]
 requires = ["hatchling"]

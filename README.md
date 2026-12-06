@@ -13,6 +13,8 @@ Shared handoff with LocalLake: `docs/orbit/` in SillyAliceUwU/LocalLake.
 - `src/replicnyainator/cli.py`: the `replic` command, one subcommand per plugin.
 - `src/replicnyainator/plugins/chats/`: chat export ingest into one normalized store.
 - `src/replicnyainator/plugins/bank/`: loads your own chat messages into a Hindsight bank.
+- `src/replicnyainator/plugins/hermes/`: sets up Hermes Agent as the clone and checks the connections.
+- `docs/m1-setup.md`: step by step, from chat export to talking with the clone (M1).
 - `src/replicnyainator/plugins/mindmap/`: the first plugin, the mind-area map. It lives here
   until its interface settles, then moves to its own repo.
 
